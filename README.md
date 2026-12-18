@@ -1,7 +1,8 @@
 <div align="center">
   <img src=".github/assets/logo.png" width="80" alt="StemScore 多轨波形">
   <h1>StemScore</h1>
-  <p>开源的 macOS 音乐分轨工具。在本机分离人声和伴奏，独听乐器，或把底鼓和贝斯放在一起听。</p>
+  <p>开源的 macOS 音乐分轨工具。可以独听乐器，也可以把底鼓和贝斯放在一起听。</p>
+  <p>可用 <strong>Codex GPT-6.3 Astra</strong> 进行<a href="#用-codex-听辨编曲">编曲解析</a>，由 <strong>StemScore 本地引擎</strong> 负责分轨。</p>
   <p>
     <a href="Changelog.md"><img src=".github/assets/changes.svg" alt="v1.0.0 · 变更记录"></a>
     <a href="LICENSE"><img src=".github/assets/license.svg" alt="MIT 许可证"></a>
@@ -14,7 +15,12 @@
 
 打开「器乐分轨」，拖入一首本地歌曲，或点「选择歌曲…」。处理完成后会自动打开「分轨试听.html」。
 
-下图是周杰伦《夜曲》的本机试听页，停在「副歌上」的 01:26。页面按听辨标注分为 10 个段落，本次分离得到 16 条可组合录音。「配器活跃度」和人声、吉他、鼓组、其他器乐四组已全部展开，键盘和贝斯各占一行。
+### 周杰伦《夜曲》的编曲解析与分轨
+
+- **Codex GPT-6.3 Astra 负责编曲解析**，将这版录音划分为 10 个段落，标注配器和声部关系，并推荐试听组合。
+- **StemScore 本地引擎负责分轨**，从原曲中分离出 16 条可组合录音，并计算各轨在每个段落的活跃度。
+
+下图是试听页在 01:26（副歌上）时的画面。「配器活跃度」和人声、吉他、鼓组、其他器乐四组已全部展开，键盘和贝斯各占一行。
 
 [查看桌面原图（全部 10 列）](.github/assets/nocturne-mix.png) · [查看窄屏长图](.github/assets/nocturne-mix-narrow.png) · [跳到试听操作](#试听操作)
 
