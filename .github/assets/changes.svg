@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="125" height="24" role="img" aria-label="开发版 · 变更记录">
+  <rect width="125" height="24" rx="4" fill="#292d32"/>
+  <path d="M53 0h68q4 0 4 4v16q0 4-4 4H53z" fill="#c4eb82"/>
+  <g font-family="system-ui, sans-serif" font-size="12" font-weight="500" text-anchor="middle">
+    <text x="27" y="16.4" fill="#fff">开发版</text>
+    <text x="89" y="16.4" fill="#192111">变更记录</text>
+  </g>
+</svg>

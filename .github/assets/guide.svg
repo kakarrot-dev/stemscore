@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="91" height="24" role="img" aria-label="开发指南">
+  <rect width="91" height="24" rx="4" fill="#292d32"/>
+  <path d="m14 8-4 4 4 4m5-8 4 4-4 4" fill="none" stroke="#c4eb82" stroke-width="1.5"/>
+  <text x="56" y="16.4" fill="#fff" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="500">开发指南</text>
+</svg>
