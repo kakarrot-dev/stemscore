@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="446" viewBox="0 0 680 446" role="img" aria-labelledby="title description">
+  <title id="title">StemScore 本机分轨流程</title>
+  <desc id="description">从歌曲中分开人声和伴奏，只在伴奏中识别乐器。校正串音和尾音后细分可辨认的鼓件，生成同步 FLAC 文件和离线组合试听页。</desc>
+  <style>
+    text { fill: #f3f5f6; font: 600 22px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; text-anchor: middle }
+    .note { font-size: 19px; font-weight: 400; fill: #c3ccd2 }
+    .step { font-size: 21px; fill: #c3fa92 }
+    .wire { fill: none; stroke: #82919b; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+    .panel { fill: #1a1d20; stroke: #394047 }
+    .icon { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+  <rect width="680" height="446" rx="16" fill="#111315"/>
+
+  <g class="wire">
+    <path d="M340 60v17M176 100V87q0-10 10-10h308q10 0 10 10v13M170 94l6 6 6-6m316 0 6 6 6-6"/>
+    <path d="M176 192v11q0 10 10 10h308q10 0 10-10v-11M340 213v19m-6-6 6 6 6-6"/>
+    <path d="M340 296v18M176 336v-12q0-10 10-10h308q10 0 10 10v12M170 330l6 6 6-6m316 0 6 6 6-6"/>
+  </g>
+
+  <path class="icon" stroke="#c3fa92" d="M273 35v6m6-12v18m6-24v30m6-26v22m6-14v6"/>
+  <text x="358" y="46">本地歌曲</text>
+
+  <g class="panel">
+    <rect x="24" y="108" width="304" height="84" rx="12"/>
+    <rect x="352" y="108" width="304" height="84" rx="12"/>
+    <rect x="24" y="344" width="304" height="82" rx="12"/>
+    <rect x="352" y="344" width="304" height="82" rx="12"/>
+  </g>
+  <g class="icon" stroke="#f69e95" transform="translate(149 135)">
+    <rect x="-5" y="-11" width="10" height="15" rx="5"/>
+    <path d="M-10 0a10 10 0 0 0 20 0M0 10v4m-5 0h10"/>
+  </g>
+  <text x="193" y="144">人声</text>
+  <text class="note" x="176" y="174">主唱与和声保留在同一轨</text>
+  <path class="icon" stroke="#72c9ef" d="M466 133v9m6-16v22m6-17v12m6-15v18m6-12v6"/>
+  <text x="521" y="144">伴奏</text>
+  <text class="note" x="504" y="174">按音色识别乐器和鼓组</text>
+
+  <rect x="104" y="240" width="472" height="56" rx="12" fill="#202b22" stroke="#496443"/>
+  <text class="step" x="225" y="275">校正串音与尾音</text>
+  <path class="icon" stroke="#c3fa92" d="M317 268h34m-7-7 7 7-7 7"/>
+  <text class="step" x="448" y="275">细分可辨认的鼓件</text>
+
+  <g class="icon" stroke="#f3bc75" transform="translate(-5 0)">
+    <path d="M92 365h22m-22 8h22m-22 8h22"/>
+    <path d="M98 362v6m10 2v6m-7 2v6" stroke-width="4"/>
+  </g>
+  <text x="193" y="380">FLAC 分轨文件</text>
+  <text class="note" x="176" y="409">整组和细分录音分别保存</text>
+  <g class="icon" stroke="#96d9ba">
+    <rect x="429" y="363" width="24" height="20" rx="4"/>
+    <path d="M439 369l6 4-6 4z" fill="#96d9ba" stroke-width="1.5"/>
+  </g>
+  <text x="522" y="380">离线试听页</text>
+  <text class="note" x="504" y="409">独听、自由组合、调整音量</text>
+</svg>
