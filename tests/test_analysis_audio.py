@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from analysis_audio import analyze
+from analysis_audio import analyze, enrich_structure
 
 
 SR = 8000
@@ -113,6 +113,65 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual([c['name'] for c in result['chords']], ['C', 'C'])
         self.assertLess(result['chords'][0]['end'], 3.3)
         self.assertGreater(result['chords'][1]['start'], 5.7)
+
+    def test_sevenths_suspensions_and_added_ninth(self):
+        chord_tones = [(60, 64, 67, 71), (57, 60, 64, 67), (55, 59, 62, 65),
+                       (60, 62, 67), (60, 65, 67), (60, 64, 67, 74)]
+        pitches = progression(chord_tones)
+        parts = silent(len(pitches))
+        parts['piano'][:] = pitches
+        parts['bass'][:] = progression([(36,), (33,), (31,), (36,), (36,), (36,)])
+        timeline = analyze(parts, SR)['chords']
+        self.assertEqual([c['name'] for c in timeline], 'Cmaj7 Am7 G7 Csus2 Csus4 Cadd9'.split())
+        for i, chord in enumerate(timeline):
+            self.assertAlmostEqual(chord['start'], 2*i, delta=.25)
+            self.assertTrue(0 < chord['confidence'] <= 1)
+
+    def test_inversions_require_sustained_bass_and_ignore_passing_notes(self):
+        parts = silent(6*SR)
+        parts['piano'][:] = progression([(60, 64, 67)] * 3)
+        parts['bass'][:] = progression([(36,), (40,), (43,)])
+        parts['bass'][:, SR:SR + SR//4] = tone(40, SR//4)
+        parts['guitar'][:, SR:SR + SR//4] = tone(71, SR//4)
+        timeline = analyze(parts, SR)['chords']
+        self.assertEqual([c['name'] for c in timeline], ['C', 'C/E', 'C/G'])
+        self.assertAlmostEqual(timeline[1]['start'], 2., delta=.15)
+        self.assertAlmostEqual(timeline[2]['start'], 4., delta=.15)
+
+    def test_measured_meter_and_repeated_phrases_preserve_pickup(self):
+        a = [(60, 64, 67), (55, 59, 62), (57, 60, 64), (53, 57, 60)]
+        b = [(50, 53, 57), (52, 56, 59)] * 2
+        y = progression(a + b + a)
+        parts = silent(len(y) + SR//4)
+        parts['guitar'][:, SR//4:] = [y, -y]
+        beats = np.arange(.25, 24., .5).tolist()
+        analysis = dict(beats=beats.copy(), downbeats=beats[::4])
+        self.assertIsNone(enrich_structure(analysis, parts, SR))
+        self.assertEqual(analysis['beats'], beats)
+        self.assertEqual(analysis['downbeats'], beats[::4])
+        self.assertEqual(analysis['meter'], [4, 4])
+        self.assertEqual(analysis['firstDownbeat'], .25)
+        self.assertEqual(analysis['cues'], [[.25, 'A 段'], [8.25, 'B 段'], [16.25, 'A 段（重复）']])
+        json.dumps(analysis, allow_nan=False)
+        parts['guitar'][:] = tone(60, len(y) + SR//4)
+        enrich_structure(analysis, parts, SR)
+        self.assertEqual(analysis['cues'], [])
+
+    def test_ignore_unreliable_meter_and_skip_spurious_first_downbeat(self):
+        parts = silent(16*SR)
+        beats = np.arange(.25, 16., .5).tolist()
+        for indices in ([], [0, 4, 8], [0, 3, 7, 10, 14], [0, 5, 10, 15], [0, 4, 4, 8, 12],
+                        [0, 4, 8, 12, 16, 20, 24, 27, 30]):
+            result = dict(beats=beats, downbeats=[beats[i] for i in indices])
+            enrich_structure(result, parts, SR)
+            self.assertIsNone(result['meter'])
+            self.assertIsNone(result['firstDownbeat'])
+            self.assertEqual(result['cues'], [])
+        result = dict(beats=beats, downbeats=[beats[0]] + beats[2::3])
+        enrich_structure(result, parts, SR)
+        self.assertEqual(result['meter'], [3, 4])
+        self.assertEqual(result['firstDownbeat'], beats[2])
+        self.assertEqual(result['cues'], [])
 
     def test_invalid_audio(self):
         parts = silent(5000)

@@ -3,7 +3,7 @@
   const button=document.createElement('button');
   button.id='compare';
   $('basis').insertBefore(button,$('spotify'));
-  const transport=['loadTracks','ab','offset','home','loop','master','imports'];
+  const transport=['loadTracks','ab','offset','home','loop','master','imports','speed'];
   const localPlay=$('play').onclick,localSeek=$('seek').oninput;
   let active=false,busy=false,running=false,dragging=false,last=0,timer,requestId=0;
 
@@ -11,7 +11,7 @@
     button.textContent=busy?'连接中…':active?'回到分轨':'听 Spotify 原曲';
     button.setAttribute('aria-busy',String(busy));
     press(button,active);
-    for(const id of transport)$(id).disabled=active;
+    for(const id of transport)if($(id))$(id).disabled=active;
     for(const el of document.querySelectorAll('#rack,#sets,#cues'))el.inert=active;
     $('play').onclick=active?()=>control(running?'pause':'play'):localPlay;
     $('seek').oninput=active?()=>{dragging=true;position=Number($('seek').value);frame(true)}:localSeek;
@@ -67,7 +67,7 @@
   button.onclick=()=>{
     if(busy)return;
     if(active){control('pause',undefined,true);return}
-    pause();loop=null;active=true;
+    pause();loop=null;refresh();active=true;
     $('hint').textContent='原曲由 Spotify 播放。点「回到分轨」从当前位置继续独听或合奏。';
     control('play',position);requestAnimationFrame(draw)
   };

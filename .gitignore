@@ -37,4 +37,5 @@ local/
 *.npy
 *.html
 !engine/player.html
+!engine/study_player.html
 * · 器乐分轨*/

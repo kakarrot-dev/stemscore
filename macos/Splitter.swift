@@ -65,7 +65,7 @@ final class Splitter: NSObject, NSApplicationDelegate {
         let heading = NSTextField(labelWithString: "器乐分轨")
         heading.font = .systemFont(ofSize: 23, weight: .semibold)
         add(heading, 93, 21, 390, 32)
-        let caption = NSTextField(labelWithString: "Demucs  +  Basic Pitch   /   本机处理")
+        let caption = NSTextField(labelWithString: "本机处理 · 完成后自动打开试听页")
         caption.font = .systemFont(ofSize: 12, weight: .medium)
         caption.textColor = accent
         add(caption, 94, 57, 400, 19)
@@ -99,12 +99,12 @@ final class Splitter: NSObject, NSApplicationDelegate {
         reveal.controlSize = .large
         add(reveal, 220, 217, 179, 42)
         let foot = NSTextField(wrappingLabelWithString:
-            "吉他、钢琴、贝斯、鼓组、人声、其他伴奏各一轨，鼓组另附三条估算轨。\n混音分离可能残留其他声部。完成后自动打开分轨试听页。")
+            "切换原曲、人声和伴奏，或自由组合乐器试听。")
         foot.font = .systemFont(ofSize: 12)
         foot.textColor = .secondaryLabelColor
         add(foot, 28, 281, 490, 54)
-        title.stringValue = "拖入一首可用于分轨的本地歌曲"
-        status.stringValue = "支持 WAV、FLAC、MP3、M4A 和 AIFF。\n在应用旁生成试听页、FLAC、MIDI 和解析数据。"
+        title.stringValue = "拖入一首本地歌曲"
+        status.stringValue = "支持 WAV、FLAC、MP3、M4A 和 AIFF。"
         ready()
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -119,7 +119,7 @@ final class Splitter: NSObject, NSApplicationDelegate {
     private func ready() {
         task = nil
         cancelling = false
-        action.title = result == nil ? "选择歌曲并解析…" : "解析下一首…"
+        action.title = result == nil ? "选择歌曲…" : "选择下一首…"
         action.isEnabled = true
         action.keyEquivalent = "\r"
         reveal.isHidden = result == nil
@@ -140,7 +140,7 @@ final class Splitter: NSObject, NSApplicationDelegate {
             return
         }
         let panel = NSOpenPanel()
-        panel.title = "选择可用于分轨的本地音频"
+        panel.title = "选择本地歌曲"
         panel.prompt = "开始分轨"
         panel.allowedContentTypes = formats.compactMap { UTType(filenameExtension: $0) }
         panel.beginSheetModal(for: window) { [weak self] reply in
@@ -244,7 +244,7 @@ final class Splitter: NSObject, NSApplicationDelegate {
         }
         bar.doubleValue = 100
         percent.stringValue = "100%"
-        status.stringValue = "分轨完成，已生成本地试听页和 FLAC 文件。"
+        status.stringValue = "分轨完成，已生成本地试听页。"
         ready()
         if !NSWorkspace.shared.open(result) {
             status.stringValue = "分轨完成。请在 Finder 中用浏览器打开「分轨试听.html」。"

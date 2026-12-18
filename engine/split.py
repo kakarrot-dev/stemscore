@@ -1,4 +1,4 @@
-"""将本机授权音频分离为六个模型声部和三个鼓组子轨。"""
+"""分离人声和伴奏，按音色拆分配器，打包本地组合试听页。"""
 from pathlib import Path
 from fractions import Fraction
 import os, sys, shutil, subprocess, hashlib, tempfile, base64, json, html
@@ -13,14 +13,33 @@ from demucs.htdemucs import HTDemucs
 from demucs.apply import apply_model
 from demucs.states import load_model
 import julius
-from analysis_audio import analyze
-from transcribe import transcribe, transcribe_drums, write_midi
+from analysis_audio import signal_levels
+from accompaniment import clean_accompaniment, partition_stem, stem_corrections
+from drums import KIT_LABELS, split_kit
+from instruments import DRUM_HEADS, INSTRUMENTS, extract_candidates, refine_groups, select, take_drum_guides
+from track_plan import plan_tracks
 from models import DEMUCS, DEMUCS_SHA
 
 SR=44100
 model_file=ROOT/'model'/DEMUCS
 digest=DEMUCS_SHA
 labels={'guitar':'吉他','piano':'钢琴','bass':'贝斯','drums':'完整鼓组','other':'其他伴奏','vocals':'人声','kick':'底鼓','snare':'军鼓','hats':'镲片与高频打击'}
+BASE = {key: labels[key] for key in list(labels)[:6]}
+RESIDUALS = {'guitar-remainder': ('guitar', '其余吉他'),
+             'piano-remainder': ('piano', '其余键盘'),
+             'percussion': ('drums', KIT_LABELS['percussion']),
+             'remainder': ('other', '未归类声音'),
+             'faint': ('unassigned', '微弱声部')}
+
+
+def track_family(key):
+    if key in KIT_LABELS:
+        return 'drums'
+    if key in RESIDUALS:
+        return RESIDUALS[key][0]
+    return INSTRUMENTS[key][1] if key in INSTRUMENTS else key
+
+
 def progress(percent,message):
     print(f'{int(percent)}|{message}',flush=True)
 
@@ -57,15 +76,16 @@ def load():
     return m
 
 @torch.inference_mode()
-def separate(x):
-    progress(4,'加载本机六轨模型')
+def separate(x, *, backing=False):
+    initial, title = (17, '从伴奏分离乐器组') if backing else (3, '分离人声与伴奏')
+    progress(initial,title)
     m=load()
     ref=x.mean(0)
     scale=max(float(ref.std()),.05*float(x.std()),1e-7)
     mean=float(ref.mean())
     n=x.shape[1]
     block=int(m.segment*SR)
-    step=block*3//4
+    step=block//2
     y=torch.zeros((len(m.sources),2,n))
     total=torch.zeros(n)
     weight=torch.minimum(torch.arange(1,block+1),torch.arange(block,0,-1)).float()
@@ -77,7 +97,7 @@ def separate(x):
         w=weight[:length]
         y[:,:,start:start+length]+=result*w
         total[start:start+length]+=w
-        progress(5+68*min(1,(start+step)/n),f'正在分离声部　{min(n,start+step)/SR:.0f} / {n/SR:.0f} 秒')
+        progress(initial+12*min(1,(start+step)/n),f'{title}　{min(n,start+step)/SR:.0f} / {n/SR:.0f} 秒')
     y/=total
     y*=scale
     if not torch.isfinite(y).all():raise ValueError('模型输出出现无效采样，未保存文件。')
@@ -85,6 +105,31 @@ def separate(x):
     # 模型误差留在「其他伴奏」。各轨使用同一增益，前六轨相加回到输入混音。
     by_name['other']+=x.numpy()-y.sum(0).numpy()
     return by_name
+
+
+def prepare_sources(x, parts):
+    """先固定人声和伴奏。第一次分离的乐器仅用于保护伴奏中的瞬态。"""
+    signals = signal_levels(parts, SR)
+    if not signals['vocals']['active']:
+        # 没有足够的人声证据时，原输入就是伴奏，避免把器乐当歌声二次滤除。
+        parts['other'] = parts['other'] + parts['vocals']
+        parts['vocals'] = np.zeros_like(parts['vocals'])
+        return x.numpy(), 'instrumental'
+    if not any(v['active'] for k, v in signals.items() if k != 'vocals'):
+        for key in parts:
+            parts[key] = x.numpy() if key == 'vocals' else np.zeros_like(parts[key])
+        return parts['other'], 'voice'
+
+    progress(16, '抑制伴奏中的残留人声')
+    backing = clean_accompaniment(parts, SR)
+    if backing.shape != tuple(x.shape) or not np.isfinite(backing).all():
+        raise RuntimeError('伴奏长度或数据异常。')
+    vocals = x.numpy() - backing
+    # 第二次仅拆伴奏，暂时保留所有分离余量。等乐器定轨后再用独立人声参照核对。
+    parts.update(separate(torch.from_numpy(backing), backing=True))
+    parts['other'] += parts['vocals']
+    parts['vocals'] = vocals
+    return backing, 'vocal-and-instrumental'
 
 def peaks(y):
     # 音量概览为分轨音频实测，推荐从连续两秒内较响的位置开始播放。
@@ -98,56 +143,157 @@ def peaks(y):
     waveform=(np.sqrt(z/max(1e-8,maximum))*255).round().astype('uint8')
     return dict(peak=maximum,at=round(start,3),wave=base64.b64encode(waveform.tobytes()).decode('ascii'))
 
-def write(target,x,parts,name):
-    from drums import split_drums
-    progress(74,'估计速度、调性与和弦')
-    analysis=analyze(parts,SR)
-    progress(75,'细分鼓组与打击乐')
-    parts.update(split_drums(parts['drums'],SR))
-    progress(76,'逐轨识别旋律与打击乐起音')
-    notes=transcribe(parts,SR)
-    notes.update(transcribe_drums(parts,SR))
-    for key,events in notes.items():
-        signal=analysis['signals'].get(key, analysis['signals']['drums'])
-        if not signal['active']:
-            events.clear()
-    # 未检测到稳定速度时，使用固定时间基准保持导入后的秒数对齐。
-    analysis['midiBpm']=analysis['bpm'] or 120
-    mid=target/'估算音符.mid'
-    write_midi(mid,notes,analysis['midiBpm'])
-    report=dict(analysis=analysis, notes=notes, duration=x.shape[-1]/SR)
-    (target/'解析.json').write_text(json.dumps(report,ensure_ascii=False,allow_nan=False,indent=2))
-    for k in labels:
-        if parts[k].shape!=x.shape or not np.isfinite(parts[k]).all():raise RuntimeError('音轨长度或数据异常。')
-    max_level=max(float(np.max(np.abs(a))) for a in [x.numpy(),*parts.values()])
-    gain=min(1.,.985/max(max_level,1e-7))
-    tracks=[]
-    for i,(k,label) in enumerate(labels.items()):
-        y=parts[k]*gain
-        progress(80+i*2,'保存 '+label)
-        file=f'{i+1:02d} {label}.flac'
-        path=target/file
-        sf.write(path,y.T,SR,subtype='PCM_24')
-        info=sf.info(path)
-        if info.frames!=x.shape[-1] or info.channels!=2:raise RuntimeError('导出音频未正确对齐。')
-        events=notes.get(k,[])
-        middle=int(np.median([n[2] for n in events])) if events else 60
-        tracks.append(dict(id=k,label=label,file=file,notes=events,mid=middle,**peaks(y)))
-    progress(98,'生成本地试听页面')
-    obj={'tracks':tracks,'duration':x.shape[-1]/SR,'gain':gain}
-    obj['analysis']=analysis
-    obj['midi']=base64.b64encode(mid.read_bytes()).decode('ascii')
-    make_page(target,name,obj)
+def mix_tracks(parts, candidates, backing):
+    """每个声部只出现一次。未能归类的声音也保留在伴奏中。"""
+    signals = signal_levels(parts, SR)
+    extra, plan, _ = plan_tracks(parts, candidates, signals, BASE, SR)
+    tracks = {}
+    if np.any(parts['vocals']):
+        tracks['vocals'] = ('人声', parts['vocals'])
+    if not np.any(backing):
+        return tracks
 
-def make_page(target,name,obj,audio_dir=None):
+    # 未达活动门限的基础轨一起试听，不把它们的声音计入 05 或送去消唱。
+    faint = []
+    for family in ('guitar', 'piano', 'bass', 'drums', 'other'):
+        group = [t for t in plan if t['family'] == family and t['role'] == 'part']
+        parent = parts[family]
+        if not group:
+            if family == 'other':
+                if np.any(parent):
+                    tracks['remainder'] = (RESIDUALS['remainder'][1], parent)
+            elif np.any(parent):
+                faint.append(parent)
+            continue
+        if group[0]['id'] == family:
+            tracks[family] = (group[0]['label'], parent)
+            continue
+        estimates = {t['id']: extra[t['id']] for t in group}
+        children, rest = partition_stem(parent, estimates, SR, sustain=family in ('guitar', 'piano'))
+        for t in group:
+            key = t['id']
+            if np.any(children[key]):
+                tracks[key] = (t['label'], children[key])
+        if max(rest.max(), -rest.min()) > 1e-6:
+            key = 'remainder' if family == 'other' else family + '-remainder'
+            tracks[key] = (RESIDUALS[key][1], rest)
+    if faint:
+        tracks['faint'] = (RESIDUALS['faint'][1], sum(faint[1:], faint[0]))
+    return tracks
+
+
+def finish_mix(parts, tracks, backing, guide):
+    """把校正同时写回可见分轨、基础轨和伴奏，原曲回混保持不变。"""
+    audio = {k: y for k, (_, y) in tracks.items() if k != 'vocals'}
+    families = {k: track_family(k) for k in audio}
+    melodic = [k for k in audio if families[k] in ('guitar', 'piano')]
+    changes = stem_corrections(audio, parts['vocals'], guide, melodic, SR)
+    if not changes:
+        return
+    total = np.zeros_like(backing) if guide is not None else None
+    for key, delta in changes.items():
+        audio[key] += delta
+        # 沿用整组录音的轨道与基础轨共享同一数组，只加一次。
+        parent = parts[families[key]]
+        if audio[key] is not parent:
+            parent += delta
+        if total is not None:
+            total += delta
+    if total is not None:
+        backing += total
+        parts['vocals'] -= total
+
+
+def write(target, x, parts, name):
+    backing, route = prepare_sources(x, parts)
+    candidates = {}
+    drum_guides = {}
+    guide = None
+    model_dir = ROOT / 'model'
+    if np.any(backing) and any((model_dir / f).exists() for f in ('mega.ckpt', 'mega.yaml')):
+        with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
+            if route == 'vocal-and-instrumental':
+                guide = extract_candidates(x, model_dir, scratch,
+                                           lambda f, msg: progress(30 + 19*f, msg), reference=True).get('vocal')
+            start = 49 if route == 'vocal-and-instrumental' else 30
+            # 宽泛的打击乐估计会重复覆盖具体鼓件，直接从鼓组余量取得该轨。
+            active = signal_levels(parts, SR)['drums']['active']
+            drum_heads = DRUM_HEADS.keys() - {'percussion'} if active else False
+            raw = extract_candidates(torch.from_numpy(backing), model_dir, scratch,
+                                     lambda f, msg: progress(start + (79-start)*f, msg),
+                                     drum_heads=drum_heads)
+            drum_guides = take_drum_guides(raw)
+            progress(79, '按音色区分配器')
+            refine_groups(raw, parts)
+            candidates = select(raw, parts, inplace=True)
+            del raw
+    tracks = mix_tracks(parts, candidates, backing)
+    del candidates
+    progress(81, '核对乐器尾音和残留人声')
+    finish_mix(parts, tracks, backing, guide)
+    del guide
+    # 在人声校正阶段保留完整鼓组。试听页只用细分录音，04 仍供整组导入。
+    if 'drums' in tracks and drum_guides:
+        progress(83, '从鼓组细分鼓件和其他打击乐')
+        kit = split_kit(parts['drums'], SR, estimates=drum_guides)
+        if kit:
+            expanded = {}
+            for key, item in tracks.items():
+                if key == 'drums':
+                    expanded.update({k: (KIT_LABELS[k], audio) for k, audio in kit.items()})
+                else:
+                    expanded[key] = item
+            tracks = expanded
+    del drum_guides
+    export_mix(target, x, parts, name, tracks, backing)
+
+
+def export_mix(target, x, parts, name, tracks, backing):
+    # 01–06 仍可导入已有听辨工程。页面只嵌入可直接相加的分轨和伴奏。
+    files = {k: (label, parts[k]) for k, label in BASE.items()}
+    for key, item in tracks.items():
+        if key not in BASE:
+            files[key] = item
+    if np.any(backing):
+        files['accompaniment'] = ('伴奏', backing)
+    if shutil.disk_usage(target).free < x.shape[1] * len(files) * 15:
+        raise ValueError('磁盘空间不足以保存分轨和试听页。')
+    maximum = float(x.abs().max())
+    for _, audio in files.values():
+        if audio.shape != tuple(x.shape) or not np.isfinite(audio).all():
+            raise RuntimeError('音轨长度或数据异常。')
+        maximum = max(maximum, float(audio.max()), -float(audio.min()))
+    gain = min(1., .985 / max(maximum, 1e-7))
+    meta = {}
+    for i, (key, (label, audio)) in enumerate(files.items(), 1):
+        progress(85 + 12*(i-1)/len(files), '保存 ' + label)
+        filename = '伴奏.flac' if key == 'accompaniment' else f'{i:02d} {label}.flac'
+        y = audio * gain
+        sf.write(target / filename, y.T, SR, subtype='PCM_24')
+        info = sf.info(target / filename)
+        if (info.frames, info.channels, info.samplerate) != (x.shape[-1], 2, SR):
+            raise RuntimeError('导出音频未正确对齐。')
+        if key in tracks or key == 'accompaniment':
+            title = tracks[key][0] if key in tracks else label
+            meta[key] = dict(id=key, label=title, file=filename, **peaks(y))
+            if key in tracks:
+                meta[key].update(family=track_family(key), role='residual' if key in RESIDUALS else 'part')
+    progress(98, '生成组合试听页')
+    make_page(target, name, dict(duration=x.shape[-1]/SR, gain=gain,
+                                tracks=[meta[k] for k in tracks], backing=meta.get('accompaniment')))
+
+
+def make_page(target,name,obj,audio_dir=None,*,template=None):
     audio_dir=audio_dir or target
-    tracks=obj['tracks']
-    template=(ROOT/'player.html').read_text()
+    tracks=obj['tracks'] + ([obj['backing']] if obj.get('backing') else [])
+    if template is None:
+        template = (ROOT/'player.html').read_text()
     head,tail=template.split('__SOUNDS__')
     with (target/'分轨试听.html').open('w',encoding='utf-8') as f:
         meta=json.dumps(obj,ensure_ascii=False).replace('<',r'\u003c')
         before,after=head.split('__META__')
-        f.write(before.replace('__PROJECT__',html.escape(name))+meta+after)
+        f.write(before.replace('__PROJECT__',html.escape(name))+meta)
+        f.write(after)
         f.write('[')
         for i,t in enumerate(tracks):
             if i:f.write(',')
@@ -158,7 +304,7 @@ def make_page(target,name,obj,audio_dir=None):
         f.write(']')
         f.write(tail)
 
-def main(src,parent):
+def main(src,parent,*,writer=None):
     torch.set_num_threads(min(6,os.cpu_count() or 4))
     progress(1,'在本机读取音频')
     if not parent.is_dir():raise ValueError('输出文件夹不存在。')
@@ -171,7 +317,7 @@ def main(src,parent):
         result=root/'result'
         result.mkdir()
         parts=separate(x)
-        write(result,x,parts,name)
+        (writer or write)(result,x,parts,name)
         stem=f'{name} · 器乐分轨'
         dest=parent/stem
         i=2

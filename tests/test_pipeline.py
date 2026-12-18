@@ -8,6 +8,7 @@ import numpy as np
 import soundfile as sf
 
 import split
+import score_project
 import study
 
 
@@ -46,11 +47,42 @@ class PipelineTests(unittest.TestCase):
     def test_end_to_end(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
+            path = folder / 'A & B.wav'
+            t = np.arange(2*44100)/44100
+            sf.write(path, .35*np.sin(t*2*np.pi*220), 44100)
+            with contextlib.redirect_stdout(io.StringIO()):
+                split.main(path, folder)
+            dest = folder / 'A & B · 器乐分轨'
+            self.assertEqual({p.suffix for p in dest.iterdir()}, {'.flac', '.html'})
+            page = (dest / '分轨试听.html').read_text()
+            self.assertIn('A &amp; B', page)
+            # 只检查模板。FLAC 和波形的 Base64 可能恰好含有 BPM 等短串。
+            head, payload = page.split('const data=', 1)
+            raw, script = payload.split(';\n', 1)
+            template = head + script.split('const encoded=', 1)[0]
+            for unused in ('MIDI', '校谱', '重建', 'BPM'):
+                self.assertNotIn(unused, template)
+            self.assertNotIn('__SOUNDS__', page)
+            meta = json.loads(raw)
+            self.assertNotIn('analysis', meta)
+            self.assertTrue(meta['tracks'])
+            self.assertEqual(len(meta['tracks']), len({t['id'] for t in meta['tracks']}))
+            tracks = {t['id']: sf.read(dest / t['file'])[0] for t in meta['tracks']}
+            expected = sf.read(path)[0][:, None] * meta['gain']
+            np.testing.assert_allclose(sum(tracks.values()), np.tile(expected, (1, 2)), atol=1e-6)
+            if meta['backing']:
+                tracks.pop('vocals', None)
+                backing = sf.read(dest / '伴奏.flac')[0]
+                np.testing.assert_allclose(sum(tracks.values()), backing, atol=1e-6)
+
+    def test_score_project_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
             t = np.arange(2*44100)/44100
             path = folder / 'A & B.wav'
             sf.write(path, .35*np.sin(t*2*np.pi*220), 44100)
             with contextlib.redirect_stdout(io.StringIO()):
-                split.main(path, folder)
+                split.main(path, folder, writer=score_project.write)
             dest = folder / 'A & B · 器乐分轨'
             result = (dest / '分轨试听.html').read_text()
             self.assertIn('A &amp; B', result)
@@ -58,6 +90,12 @@ class PipelineTests(unittest.TestCase):
             meta = json.loads(result.split('const data=',1)[1].split(';\n',1)[0])
             self.assertEqual(len(meta['tracks']), 9)
             self.assertEqual(meta['tracks'][5]['id'], 'vocals')
+            self.assertEqual(meta['backing']['file'], '伴奏.flac')
+            backing = sf.info(dest / meta['backing']['file'])
+            self.assertEqual((backing.frames, backing.channels, backing.samplerate, backing.subtype),
+                             (len(t), 2, 44100, 'PCM_24'))
+            self.assertNotIn('__SAMPLES__', result)
+            self.assertNotIn('__PLAYER_SAMPLER__', result)
             self.assertEqual((dest / '估算音符.mid').read_bytes()[:4], b'MThd')
             self.assertIn('analysis', json.loads((dest / '解析.json').read_text()))
             ys = [sf.read(dest / track['file'])[0] for track in meta['tracks']]

@@ -2,503 +2,385 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101215">
-<title>__PROJECT__ · 分轨试听</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111315">
+<title>__PROJECT__</title>
 <style>
-:root{color-scheme:dark;--bg:#111315;--panel:#1a1d20;--edge:#303439;--low:#a8afb7;--hi:#c3fa92;--mono:ui-monospace,Menlo,Consolas,monospace;--left:245px;--right:122px}
+:root{color-scheme:dark;--bg:#111315;--panel:#1a1d20;--edge:#30353a;--muted:#aeb7bf;--green:#c3fa92}
 *{box-sizing:border-box}
-body{background:var(--bg);color:#f1f4f5;margin:0;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-a{color:var(--hi);text-underline-offset:3px} h1,h2,p{margin:0} h1{font-size:27px;line-height:1.35;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}h2{font-size:17px}
-button,input,a{touch-action:manipulation}
-button{font:inherit;white-space:nowrap;color:inherit;display:inline-flex;justify-content:center;align-items:center;gap:5px;background:none;border:none;border-radius:6px;cursor:pointer;padding:6px 10px}
-button:hover{background:#ffffff0e}button:active{transform:scale(.97)}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
-button[disabled]{opacity:.36;cursor:default}svg{display:block;flex:none}small,.muted{color:var(--low);font-size:12px}
-main{width:min(1600px,100%);margin:auto;padding:0 clamp(14px,2.45vw,44px) 24px}
-header,.row,nav,.ctrl,.left,.right,.title,.transport,.info,.foot,.leg{display:flex;align-items:center}header,nav,.info,.foot{justify-content:space-between;gap:10px}
-header{padding:22px 0 12px}.title{min-width:0;gap:14px}.title>div:last-child{min-width:0}
-#brand{display:flex;align-items:center;justify-content:center;background:#23282a;width:57px;height:57px;border-radius:12px;gap:3px;flex:none;border:1px solid #353c3d}
-#brand span{width:3px;background:var(--hi);border-radius:3px}
-#desc{font-size:13px;color:var(--low);margin-top:3px}.border{font-size:13px;color:#dce2e5;border:1px solid var(--edge)}
-#dock{position:sticky;top:0;z-index:5;background:var(--bg);padding:7px 0 12px}
-.transport{gap:14px;padding:13px 15px;background:var(--panel);border:1px solid var(--edge);border-radius:12px}.ctrl{gap:5px}
-#play{width:43px;height:43px;background:var(--hi);color:#17210e;border-radius:50%}
-#play:hover{background:#d5ffb0}.square{width:34px;height:34px;padding:0;color:#bdc4ca}
-#loop[aria-pressed=true]{background:#c3fa9217;color:var(--hi)}
-#clock,#bar,.ruler,.num,output{font-family:var(--mono);font-variant-numeric:tabular-nums}
-#clock{font-size:19px;line-height:1.1;letter-spacing:.01em}
-#bar{color:var(--low);font-size:11px;margin-top:4px}
-#readout{flex:none;min-width:82px}
-input[type=range]{width:100%;height:18px;margin:0;appearance:none;-webkit-appearance:none;cursor:pointer;background:transparent}
-input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--t,var(--hi)) 0 var(--p),#42474d var(--p) 100%);border-radius:3px}
-input[type=range]::-webkit-slider-thumb{appearance:none;width:11px;height:11px;margin-top:-3.5px;border-radius:50%;background:#f2f5f4}
-input[type=range]::-moz-range-track{height:4px;background:#464b4d}input[type=range]::-moz-range-progress{height:4px;background:var(--hi)}input[type=range]::-moz-range-thumb{border:0;border-radius:50%;background:white;width:11px;height:11px}
-#seek{display:block;min-width:0;flex:1}
-#volume{display:flex;gap:10px;align-items:center;width:126px;flex:none;padding-left:17px;border-left:1px solid #3b3f42}
-#epoch{color:var(--hi);font-size:13px;font-weight:500;min-width:78px}
-nav{padding:0 0 13px}.tabs{display:flex;gap:3px;flex-wrap:wrap}.tabs button{font-size:13px;color:var(--low);height:32px;padding:0 12px}
-.tabs button[aria-pressed=true]{background:#303639;color:#fff}#mode{font-size:12px;white-space:nowrap;color:var(--hi);text-align:right}
-section{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
-#rack,aside{border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:var(--panel)}
-.leg{background:#1e2225;color:#a9b1b8;height:35px;font-size:11px}
-.leg>span:first-child{width:var(--left);padding-left:17px}
-.leg>span:last-child{width:var(--right);padding-left:13px}
-.ruler{position:relative;flex:1;height:35px;cursor:pointer;color:#a4acb4}
-.ruler span{position:absolute;top:9px;white-space:nowrap;pointer-events:none}
-#lanes{position:relative}.row{height:clamp(40px,4.95vh,58px);border-top:1px solid #2b3034;background:#1a1d20}
-.row.active{background:color-mix(in srgb,var(--t) 5%,#191c20)}
-.left{flex:none;width:var(--left);gap:7px;padding:0 11px 0 13px;position:relative}
-.left:before{content:'';background:var(--t);border-radius:1px;width:3px;position:absolute;left:0;top:2px;bottom:2px}
-.num{font-size:11px;color:#8b9399}
-.name{font-size:13px;text-align:left;overflow:hidden;display:block;text-overflow:ellipsis;flex:1;min-width:0;padding:4px 2px;letter-spacing:.01em}
-.name:hover{color:var(--t)}.solo,.mix{font-size:12px;color:#cad0d5;border:1px solid #40454a;padding:0 8px;height:26px;gap:4px}
-.mix{padding:0;width:26px;flex:none}.mix[aria-pressed=true]{color:var(--t);border-color:color-mix(in srgb,var(--t) 43%,#222);background:color-mix(in srgb,var(--t) 10%,#171a1d)}
-.solo[aria-pressed=true]{color:#11161b;font-weight:600;background:var(--t);border-color:var(--t)}
-.wave{flex:1;position:relative;height:100%;background-color:#131619;min-width:0;cursor:crosshair;touch-action:pan-y}
-.wave:hover{background-color:#1b2024}.wave canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.31}
-.active .wave canvas{opacity:.96}.wave:after{position:absolute;top:0;height:100%;content:'';left:var(--cursor);background:#fff;width:1px;pointer-events:none}
-.right{flex:none;width:var(--right);padding:0 7px 0 12px;gap:8px}.right button{padding:4px;color:#b3b9bd}.right button:hover{color:#fff}
-.right input{min-width:0}.right output{width:28px;font-size:10px;color:#b2b9c1;flex:none;text-align:right}
-aside{position:sticky;top:99px}
-#panel{padding:18px}.info{padding-bottom:13px}.eyebrow{font:11px var(--mono);color:var(--low);letter-spacing:.05em}.pill{color:var(--hi);font-size:11px}
-#selected{font-size:21px;margin-bottom:8px;line-height:1.4}#detail{font-size:13px;color:#c6cdd1;line-height:1.8;min-height:69px}
-#jump{color:var(--hi);padding:5px 0;margin-top:6px;font-size:13px}#jump:hover{color:white;background:none}
-#scope{background:#121517;border-radius:7px;width:100%;height:149px;display:block}
-#noteHead{display:flex;align-items:center;justify-content:space-between;margin:15px 0 8px;color:var(--low);font-size:12px}
-#noteName{font-family:var(--mono);color:var(--hi)}
-#cues{padding:13px 17px;border-top:1px solid var(--edge)}#cues p{margin:3px 0 11px;font-weight:500}
-#cues button{display:flex;justify-content:flex-start;width:100%;padding:6px 4px;gap:14px;font-size:13px;color:#cdd3d7}
-#cues button span{font:12px var(--mono);color:var(--low)}
-#cues button.on,#cues button.on span{color:var(--hi)}
-#tips{padding:14px 17px;border-top:1px solid var(--edge);color:#b0b9bf;line-height:1.8;font-size:12px}
-.foot{color:var(--low);font-size:12px;padding:14px 2px;flex-wrap:wrap}
-#hint{color:#efa994;max-width:100%;font-size:13px}
-dialog{color:inherit;width:min(490px,92vw);max-height:85vh;background:#202427;border:1px solid #43494e;border-radius:16px;padding:23px;line-height:1.85}
-dialog::backdrop{background:#020505ab}dialog p{color:#c4cad0;margin-bottom:12px}dialog pre{font:11px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--low)}
-[hidden]{display:none!important}
-@media(min-width:1380px){:root{--left:252px;--right:164px}.left{gap:10px}.name{font-size:14px}section{grid-template-columns:minmax(0,1fr) 326px}}
-@media(max-width:1379px){.right output{display:none}}
-@media(max-width:1130px){:root{--left:213px;--right:101px}.num{display:none}section{grid-template-columns:minmax(0,1fr) 268px;gap:12px}.left{gap:5px}.tabs button{padding:0 8px}}
-@media(max-width:920px){section{display:flex;flex-direction:column;gap:12px}#rack,aside{width:100%}aside{position:static}#panel{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}#noteHead,#scope{grid-column:2}#noteHead{grid-row:1;margin-top:0}#scope{grid-row:2/5}#detail{min-height:auto}#cues{display:flex;flex-wrap:wrap;align-items:center;gap:10px}#cues button{width:auto;gap:5px}#cues p{display:none}#jump{justify-self:start}.row{height:49px}#volume{width:99px}.title{gap:10px}}
-@media(max-width:670px){:root{--left:182px;--right:36px}header{padding:16px 0 6px}#brand{display:none}h1{font-size:22px}#desc{font-size:11px}.transport{gap:10px;padding:9px 11px}#play{height:38px;width:38px}#epoch,#volume{display:none}#dock{padding:5px 0 10px}.ctrl{gap:1px}.square{width:29px}.tabs{gap:1px}.tabs button{font-size:12px;padding:0 7px;height:30px}nav{padding-bottom:8px;gap:5px;flex-wrap:wrap}#mode{font-size:11px}#readout{min-width:68px}#clock{font-size:16px}#bar{font-size:10px}.left{padding-left:9px;padding-right:7px;gap:4px}.name{font-size:12px}.solo{padding:0 6px;height:29px}.solo svg{display:none}.mix{height:29px;width:28px}.right{padding:0;justify-content:center}.right input,.leg>span:last-child{visibility:hidden}.right input{display:none}.leg>span:last-child{padding:0}.leg>span:first-child{padding-left:9px}#panel{display:block}#noteHead{margin-top:12px}.row{height:43px}.border{font-size:12px;padding:5px 7px}main{padding-left:10px;padding-right:10px}}
-@media(max-width:365px){:root{--left:166px;--right:31px}.name{font-size:11px;padding:4px 0}.solo{font-size:11px;padding:0 4px}.left{gap:2px}.mix{width:24px}.leg{font-size:10px}}
-
-.toolbar,#basis{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.toolbar{justify-content:flex-end}.toolbar button{font-size:12px}
-#basis{padding:7px 0;color:#b8c2c7;font-size:12px}
-#basis b{color:#efd099;font-weight:500}#basis button{color:var(--hi);border:1px solid #414b3e;padding:4px 10px}
-#basis a{text-decoration:none}#basis input{background:#181c20;border:1px solid #41494e;border-radius:4px;padding:4px;color:#fff;width:78px}
-#basis #refInfo{color:#b3bbc3}#basis button:disabled{display:none}
-#epoch{min-width:95px}#scopeTitle{max-width:75%}
-@media(max-width:720px){#basis{font-size:11px;gap:6px}.toolbar{gap:4px}#explain,#midi{font-size:11px;padding:6px}header{flex-wrap:wrap}#basis button{font-size:11px;padding:3px 6px}}
-</style></head>
-<body><main>
-<header><div class="title"><div id="brand" aria-hidden="true"></div><div><h1>__PROJECT__</h1><p id="desc"></p></div></div><div class="toolbar"><button class="border" id="midi">保存 MIDI</button><button class="border" id="explain">关于音轨</button></div></header>
-<div id="basis"><b id="origin"></b><span id="refInfo"></span><input id="imports" type="file" accept=".flac" multiple hidden>
-<button id="loadTracks" hidden>载入本地分轨</button><button id="ab" hidden>切换对照</button>
-<label id="offsetLabel" hidden>录音起点偏移（毫秒） <input type="number" min="-12000" max="12000" step="10" id="offset" value="0"></label>
-<a id="spotify" hidden target="_blank" rel="noopener">Spotify 原曲 ↗</a></div>
-<div id="dock"><div class="transport">
-<div class="ctrl"><button class="square" id="home" title="回到开头" aria-label="回到开头"></button><button id="play" aria-label="播放"></button><button class="square" aria-pressed="false" id="loop" title="从当前位置循环 16 拍，速度未知时循环 10 秒" aria-label="循环片段"></button></div>
-<div id="readout"><div id="clock">00:00</div><div id="bar"></div></div>
-<input id="seek" type="range" aria-label="播放位置" step=".01" value="0">
-<div id="epoch"></div><label id="volume"><span id="volIcon"></span><input type="range" aria-label="总音量" id="master" min="0" max="100" value="76"></label>
-</div><p id="hint" role="alert"></p></div>
-<nav><div class="tabs" id="sets"></div><div id="mode" aria-live="polite"></div></nav>
-<section><div id="rack"><div class="leg"><span>音轨　·　独听 / 多选</span><div class="ruler" id="ruler"></div><span>音量　/　保存</span></div><div id="lanes"></div></div>
-<aside>
-<div id="panel"><div class="info"><span id="trackID" class="eyebrow"></span><span id="kind" class="pill"></span></div>
-<h2 id="selected"></h2><p id="detail"></p><button id="jump"></button>
-<div id="noteHead"><span id="scopeTitle"></span><span id="noteName"></span></div><canvas id="scope"></canvas></div>
-<div id="cues"></div><div id="tips"></div>
-</aside></section>
-<div class="foot"><span id="about"></span><span>空格 播放或暂停　 ·　 ← → 前后 5 秒</span></div>
-<dialog id="help"><div class="info"><h2>关于音轨</h2><button class="square" id="close" aria-label="关闭">✕</button></div><div id="text"></div><details id="credits"><summary>采样来源与许可</summary><pre id="license"></pre></details></dialog>
+body{background:var(--bg);color:#f3f5f6;margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(1120px,94%);margin:clamp(22px,6vh,64px) auto 32px}
+header,h1,nav,.transport,button,label,.level{display:flex;align-items:center}
+header{justify-content:space-between;gap:16px;margin-bottom:16px}
+h1{font-size:clamp(22px,2.2vw,30px);margin:0;gap:12px;min-width:0}
+#title,.fold .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+label .name{overflow-wrap:anywhere;line-height:1.3}
+svg{display:block;flex:none}
+nav{gap:4px;padding:4px;background:var(--panel);border-radius:11px;border:1px solid var(--edge)}
+button,input,label{cursor:pointer;touch-action:manipulation}
+button{font:inherit;font-weight:500;justify-content:center;color:var(--muted);white-space:nowrap;background:none;border:1px solid transparent;border-radius:7px}
+nav button{height:36px;padding:0 22px}
+button:enabled:hover{background:#ffffff0c;color:white}
+button[aria-pressed=true],button[aria-pressed=true]:hover{color:var(--green);background:#c3fa9214;border-color:#c3fa9233}
+button:disabled{cursor:default;opacity:.38}
+button:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.transport{position:sticky;top:0;z-index:1;gap:18px;background:var(--bg);padding:12px 0 24px}
+#play{width:46px;height:46px;flex:none;border-radius:50%;color:#19200f;background:var(--green)}
+#play:hover{background:#d6ffaf;color:#19200f}
+#play[aria-busy=true]{opacity:.68}
+time{font:15px ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+#duration{color:var(--muted)}
+input[type=range]{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background:transparent;margin:0;height:32px;--color:var(--green)}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:linear-gradient(to right,var(--color) var(--value),#42474d var(--value))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;margin-top:-4px;border-radius:50%;background:white}
+input[type=range]::-moz-range-track{height:4px;background:#42474d}
+input[type=range]::-moz-range-progress{height:4px;background:var(--color)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;background:white;border:0;border-radius:50%}
+#tracks{background:var(--panel);border-radius:14px;border:1px solid var(--edge)}
+#tracks:empty{display:none}
+.row{display:grid;grid-template-columns:minmax(128px,16%) 56px 1fr minmax(110px,13%);align-items:center;gap:20px;padding:12px 20px}
+#tracks>*+*,.children>.row{border-top:1px solid var(--edge)}
+.children{background:#0002}
+.children label{padding-left:14px}
+.family-head,.fold{display:flex;align-items:center;gap:8px;min-width:0}
+.fold{padding:0 3px;height:40px;color:inherit;font-weight:600}
+.fold[aria-expanded=true] svg{transform:rotate(90deg)}
+.members{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mute{justify-self:start;padding:0 14px}
+label{gap:12px;min-width:0;min-height:40px;font-weight:500}
+.mix{accent-color:var(--green);width:17px;height:17px;margin:0;flex:none}
+.solo,.mute{height:33px;font-size:13px;border-color:#42484e}
+.wave{position:relative;min-width:0;cursor:pointer;height:42px}
+canvas{display:block;width:100%;height:100%;opacity:.27}
+.active canvas{opacity:.94}
+.wave:after{position:absolute;content:"";inset:0 auto 0 var(--head);width:1px;background:white;pointer-events:none}
+.level{gap:12px;color:var(--muted)}
+.level .volume{--color:#b2bcc4}
+#error{color:#ffbd9f}
+@media(max-width:760px){
+  .row{grid-template-columns:130px 52px 1fr 86px;gap:12px;padding:10px 14px}
+  .level{gap:8px}nav button{padding:0 15px}
+}
+@media(max-width:600px){
+  main{width:calc(100% - 28px);margin-top:20px}
+  header{align-items:stretch;flex-direction:column;gap:14px;margin-bottom:2px}
+  h1{gap:8px}h1 svg{width:26px}
+  nav button{flex:1;padding:0 6px}
+  .transport{gap:10px;padding:14px 0}
+  #play{width:40px;height:40px}time{font-size:13px}
+  .row{grid-template-columns:1fr 50px minmax(88px,31%);gap:3px 12px;padding:6px 12px 10px}
+  label{gap:9px}.mix{width:18px;height:18px}
+  .wave{grid-row:2;grid-column:1/-1;height:31px}
+  .family-head,.fold{gap:5px}
+  .children label{padding-left:6px}
+  .members{grid-row:2;grid-column:1/-1;padding-left:27px}
+  .mute{justify-self:stretch;padding:0}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 13v6m7-11v16m7-21v26m7-20v14m7-10v6" fill="none" stroke="var(--green)" stroke-width="3" stroke-linecap="round"/></svg><span id="title"></span></h1>
+  <nav aria-label="播放音源">
+    <button id="original">原曲</button><button id="vocals">人声</button><button id="backing">伴奏</button>
+  </nav>
+</header>
+<div class="transport">
+  <button id="play" aria-label="播放"><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path id="symbol"/></svg></button>
+  <time id="clock"></time>
+  <input id="seek" type="range" min="0" value="0" step="0.01" aria-label="播放位置">
+  <time id="duration"></time>
+</div>
+<section id="tracks" aria-label="勾选分轨组合播放"></section>
+<p id="error" role="alert" hidden></p>
 </main>
+<template id="track">
+  <div class="row">
+    <label><input class="mix" type="checkbox"><span class="name"></span></label>
+    <button class="solo">独听</button>
+    <div class="wave" aria-hidden="true"><canvas></canvas></div>
+    <div class="level">
+      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h4l5-4v14l-5-4H2zM14 7q3 3 0 6m2-9q6 6 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      <input class="volume" type="range" min="0" max="100" value="100">
+    </div>
+  </div>
+</template>
+<template id="family">
+  <div class="family">
+    <div class="row">
+      <div class="family-head">
+        <input class="mix" type="checkbox">
+        <button class="fold" aria-expanded="false">
+          <span class="name"></span>
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+        </button>
+      </div>
+      <button class="solo">独听</button>
+      <span class="members"></span>
+      <button class="mute">静音</button>
+    </div>
+    <div class="children" hidden></div>
+  </div>
+</template>
 <script>
 'use strict';
 const data=__META__;
-const $=id=>document.getElementById(id),demo=!!data.demo,T=data.tracks,D=data.duration;
-const shapes={play:'<path fill="currentColor" stroke="none" d="M6 3.7v16.6a1 1 0 0 0 1.5.8l13-8.3a1 1 0 0 0 0-1.6l-13-8.3a1 1 0 0 0-1.5.8"/>',pause:'<path stroke-width="4" d="M8 5v14M16 5v14"/>',home:'<path d="M5 5v14m14-14L9 12l10 7z" fill="currentColor"/>',loop:'<path d="m16 2 3 3-3 3M19 5H8a5 5 0 0 0-5 5v1m5 11-3-3 3-3M5 19h11a5 5 0 0 0 5-5v-1"/>',add:'<path d="M5 12h14M12 5v14"/>',check:'<path d="m4 12 5 5L20 6"/>',file:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',volume:'<path d="M11 4 5 9H2v6h3l6 5zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>'};
-const icon=(k,w=18)=>'<svg width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shapes[k]+'</svg>';
-const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),digits=x=>String(Math.floor(x)).padStart(2,'0'),time=x=>digits(x/60)+':'+digits(x%60),bytes=x=>Uint8Array.fromBase64?Uint8Array.fromBase64(x):Uint8Array.from(atob(x),c=>c.charCodeAt(0));
-const info=data.analysis||{},bpm=info.bpm,beat=60/(bpm||120),chunk=bpm?16*beat:10;
-const chordAt=x=>info.chords?.find(c=>c.start<=x&&x<c.end);
-const refTracks=[], coreCount=T.length;
-let offset=0, previousSelection=null;
-const cues=data.cues||[];
-const color=['#f3bc75','#6dc6ee','#91d6b9','#d4a7ff','#bed58b','#fc9a94','#c995ee','#d9a0f0','#a394f7'];
-const description=['合并吉他声部。多把吉他可能留在同一轨，拨弦起音也可能混入钢琴。','听琴键敲击与衰减。钢琴是模型较难判断的声部，较弱时请留意其他乐器残留。','听低音旋律与延音。底鼓的低频偶尔也会被保留。','模型输出的完整鼓组。选择下方任意打击乐子轨时，完整鼓组将自动退出。','未分配到其他五轨的声音与重混差值，可能包含合成器、弦乐、环境声和串音。','主唱、和声、叠录及部分空间效果合在此轨。','从鼓组的低频和瞬态估算。可能带有通鼓和低频尾音。','从鼓组的中频及起音估算，拍手和部分镲声也会在这里。','从鼓组的高频和瞬态估算。可能包括踩镲、吊镲和其他高频打击乐。'];
-const indexes=T.map((_,i)=>i),kits=demo?[]:[6,7,8];
-const groups=demo?[['全部重建',indexes],['器乐',indexes.filter(i=>T[i].family!=='人声')],...[...new Set(T.map(t=>t.family))].map(k=>[k==='人声'?'无词导唱':k,indexes.filter(i=>T[i].family===k)])]:[['全部声部',indexes.slice(0,6)],['伴奏',[0,1,2,3,4]],['吉他与钢琴',[0,1]],['贝斯与鼓',[2,3]],['鼓组细分',kits]];
-const baseGroups=groups.length;
-let selected=new Set(groups[demo?1:0][1]),focus=0,ctx,bus,position=0,started=0,playing=false,loading=false,loop=null,serial=0,live=[],buffers=new Map(),encoded;
-function setRange(e){e.style.setProperty('--p',100*(e.value-e.min)/(e.max-e.min)+'%')}
-function press(b,v){b.setAttribute('aria-pressed',v?'true':'false')}
-function at(){
-  if(!playing)return position;
-  const x=position+Math.max(ctx.currentTime-started,0);
-  return loop&&x>=loop[1]?loop[0]+(x-loop[0])%(loop[1]-loop[0]):Math.min(x,D);
+const T=data.tracks,D=data.duration;
+const $=id=>document.getElementById(id);
+const backingIndex=data.backing?T.length:-1;
+const all=T.map((_,i)=>i),voices=all.filter(i=>T[i].id==='vocals'||T[i].family==='vocals');
+const instruments=all.filter(i=>!voices.includes(i));
+const groups={original:all,vocals:voices,backing:instruments};
+const familyNames={guitar:'吉他',piano:'键盘',bass:'贝斯',drums:'鼓组',other:'其他器乐',vocals:'人声'};
+const families=[],muted=new Set();
+const colors=['#f3bc75','#72c9ef','#96d9ba','#d3aaff','#f3a1c7','#9ea9fb'];
+const buffers=new Map(),rows=[];
+let mode='original',selected=new Set(all),live=[],ctx,serial=0;
+let position=0,started=0,playing=false,loading=false;
+function time(sec){
+  return [Math.floor(sec/60),Math.floor(sec%60)].map(v=>String(v).padStart(2,'0')).join(':')
 }
-function stopNodes(){
-  if(!live.length)return;
-  const now=ctx.currentTime;
-  for(const {s,g} of live){
-    g.gain.cancelScheduledValues(now);g.gain.setValueAtTime(g.gain.value,now);g.gain.linearRampToValueAtTime(0,now+.006);
-    s.stop(now+.008);s.onended=()=>{s.disconnect();g.disconnect()};
+function bytes(s){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);
+  const value=atob(s),array=new Uint8Array(value.length);
+  for(let i=0;i<value.length;i++)array[i]=value.charCodeAt(i);
+  return array
+}
+// 预设只用整条伴奏。分轨组合只用可见的录音，两套音源不能叠放。
+function sources(){
+  if(mode==='original')return backingIndex<0?voices:[...voices,backingIndex];
+  if(mode==='backing')return [backingIndex];
+  return [...selected]
+}
+function at(){
+  return playing?Math.min(D,position+Math.max(0,ctx.currentTime-started)):position
+}
+function stopTracks(){
+  for(const {source,g} of live){
+    source.onended=null;
+    const now=ctx.currentTime;
+    g.gain.cancelScheduledValues(now);
+    g.gain.linearRampToValueAtTime(0,now+.005);
+    source.stop(now+.006)
   }
-  live=[];
+  live=[];playing=loading=false
 }
 function pause(){
-  position=at();serial++;stopNodes();playing=loading=false;refresh();
+  position=at();serial++;stopTracks();refresh()
 }
 function decode(i){
-  if(!buffers.has(i)){
-    const task=ctx.decodeAudioData(bytes(encoded[i]).buffer).then(b=>{
-      if(Math.abs(b.duration-D)>.01)throw Error('音轨时间不一致');
-      return b;
-    }).catch(e=>{buffers.delete(i);throw e});
-    buffers.set(i,task);
-  }
-  return buffers.get(i);
+  if(!buffers.has(i))buffers.set(i,ctx.decodeAudioData(bytes(encoded[i]).buffer));
+  return buffers.get(i)
 }
-function level(i){
-  const t=T[i];
-  return (t.mix??1)*t.volume;
+function outputGain(i){
+  return muted.has(T[i]?.family)?0:rows[i]?.gain??1
 }
-// 偏移导致循环跨过录音边界时补齐静音，保持每一轮与重建轨等长。
-function loopExcerpt(audio,delay){
-  const rate=audio.sampleRate,first=Math.round((loop[0]-delay)*rate);
-  const length=Math.max(1,Math.round((loop[1]-loop[0])*rate));
-  const clip=ctx.createBuffer(audio.numberOfChannels,length,rate);
-  if(first<audio.length&&first+length>0){
-    for(let ch=0;ch<audio.numberOfChannels;ch++){
-      const segment=audio.getChannelData(ch).subarray(Math.max(0,first),first+length);
-      clip.copyToChannel(segment,ch,Math.max(0,-first))
-    }
-  }
-  return clip;
-}
-async function start(t){
-  const job=++serial;
-  stopNodes();playing=false;position=t>=D?0:clamp(t,0,D);loading=true;refresh();$('hint').textContent='';
+async function start(point=at()){
+  const job=++serial,ids=sources();
+  stopTracks();position=point>=D?0:Math.max(0,point);
+  if(!ids.length)return refresh();
+  $('error').hidden=true;loading=true;refresh();
   try{
-    ensureAudio();
+    ctx??=new AudioContext({sampleRate:44100});
     await ctx.resume();
-    const ids=[...selected],decoded=[];
-    for(let i=0;i<ids.length;i+=3){
-      if(job!==serial)return;
-      decoded.push(...await Promise.all(ids.slice(i,i+3).map(decode)));
+    if(job!==serial)return;
+    // 仅保留当前组合的解码缓存。连续切换时，旧请求不能再启动播放。
+    for(const i of buffers.keys())if(!ids.includes(i))buffers.delete(i);
+    const clips=[];
+    for(let j=0;j<ids.length;j+=2){
+      clips.push(...await Promise.all(ids.slice(j,j+2).map(decode)));
+      if(job!==serial)return
     }
-    if(job!==serial)return;
-    started=ctx.currentTime+.025;
+    started=ctx.currentTime+.02;
     ids.forEach((i,j)=>{
-      const s=ctx.createBufferSource(),g=ctx.createGain();
-      let delay=T[i].local?offset:0;
-      const pad=loop&&T[i].local&&(loop[0]<delay||loop[1]-delay>decoded[j].duration);
-      s.buffer=pad?loopExcerpt(decoded[j],delay):decoded[j];s.connect(g);
-      if(pad)delay=loop[0];
-      if(T[i].pan){
-        const pan=ctx.createStereoPanner();pan.pan.value=T[i].pan;g.connect(pan);pan.connect(bus);
-      }else g.connect(bus);
-      if(loop){s.loop=true;s.loopStart=loop[0]-delay;s.loopEnd=loop[1]-delay}
-      g.gain.value=0;g.gain.setValueAtTime(0,started);g.gain.linearRampToValueAtTime(level(i),started+.005);
-      if(position-delay<s.buffer.duration)
-        s.start(started+Math.max(0,delay-position),Math.max(0,position-delay));
-      else s.start(started,s.buffer.duration);
-      live.push({i,s,g});
+      const source=ctx.createBufferSource(),g=ctx.createGain();
+      source.buffer=clips[j];g.gain.value=outputGain(i);
+      source.connect(g);g.connect(ctx.destination);
+      source.start(started,position);
+      live.push({i,source,g})
     });
-    playing=true;loading=false;refresh();
-  }catch(e){
+    live[0].source.onended=()=>{if(job===serial){position=D;stopTracks();refresh()}};
+    playing=true;loading=false;refresh()
+  }catch(error){
     if(job!==serial)return;
-    pause();$('hint').textContent='无法播放 FLAC，请尝试新版 Chrome 或 Safari。'+e.message;
+    stopTracks();buffers.clear();refresh();
+    $('error').textContent='无法播放录音。'+error.message;$('error').hidden=false
   }
 }
-function toggle(){if(playing||loading)pause();else start(position)}
 function seek(t){
-  const run=playing||loading;
-  if(loop&&(t<loop[0]||t>=loop[1]))loop=null;
-  if(run)start(t);else{position=t;refresh()}
+  const x=Math.min(D,Math.max(0,t));
+  if((playing||loading)&&x<D)return start(x);
+  if(playing||loading)pause();
+  position=x;drawTime()
 }
-function choose(ids,autoplay=false,where=null){
+function choose(ids,name=''){
   if(!ids.length)return;
-  previousSelection=null;
-  const run=playing||loading||autoplay,clock=at();
-  selected=new Set(ids);if(!selected.has(focus))focus=ids[0];
-  if(where!=null&&loop)loop=[where,Math.min(D,where+chunk)];
-  if(run)start(where??clock);else refresh();
+  mode=name;selected=new Set(ids);
+  // 从头独听时略过长前奏。播放途中换轨仍在同一时间点对照。
+  if(ids.length===1&&!playing&&!loading&&position===0&&(name===''||name==='vocals')){
+    const peaks=rows[ids[0]].peaks,first=peaks.findIndex(p=>p>42);
+    if(first>0)return start(Math.max(0,first*D/peaks.length-.15))
+  }
+  return start()
 }
-function solo(i){
-  const track=T[i],slider=track.el('input');
-  if(!track.volume){slider.value=100;slider.oninput()}
-  focus=i;choose([i],true,clamp(track.at+(track.local?offset:0),0,D-.01))
+function preset(name){
+  if($(name).disabled)return;
+  for(const i of groups[name]){
+    rows[i].gain=1;
+    muted.delete(T[i].family)
+  }
+  return choose(groups[name],name)
 }
-function preset(ids){
-  const x=at();
-  const activeSoon=ids.some(i=>{
-    const track=T[i],start=Math.floor((x-(track.local?offset:0))*track.w.length/D);
-    const end=start+Math.ceil(1.6*track.w.length/D);
-    return end>0&&track.w.slice(Math.max(0,start),end).some(n=>n>12)
+function solo(...ids){
+  muted.delete(T[ids[0]].family);
+  if(ids.every(i=>!rows[i].gain))for(const i of ids)rows[i].gain=1;
+  return choose(ids)
+}
+function combine(...items){
+  const ids=new Set(selected);
+  const remove=items.every(i=>ids.has(i));
+  for(const i of items)if(remove)ids.delete(i);else ids.add(i);
+  if(!ids.size)return refresh();
+  return choose([...ids])
+}
+function updateLevels(ids){
+  // 伴奏预设用一条录音。调整其中任一组时切回同一位置的分轨组合。
+  if(ids.some(i=>selected.has(i)&&instruments.includes(i))&&sources().includes(backingIndex)){
+    mode='';
+    if(playing||loading)return start()
+  }
+  for(const {i,g} of live)if(ids.includes(i))g.gain.setTargetAtTime(outputGain(i),ctx.currentTime,.008);
+  refresh()
+}
+function changeVolume(i){
+  rows[i].gain=rows[i].volume.value/100;
+  return updateLevels([i])
+}
+function drawTime(){
+  const x=at(),p=x/D*100+'%';
+  $('clock').textContent=time(x);$('seek').value=x;
+  $('seek').setAttribute('aria-valuetext',time(x)+' / '+time(D));
+  $('seek').style.setProperty('--value',p);
+  $('tracks').style.setProperty('--head',p)
+}
+function refresh(){
+  const running=playing||loading;
+  $('play').setAttribute('aria-label',running?'暂停':'播放');
+  $('play').setAttribute('aria-busy',loading);
+  $('symbol').setAttribute('d',running?'M5 4h4v14H5zM13 4h4v14h-4z':'M6 3l13 8-13 8z');
+  for(const name in groups)$(name).setAttribute('aria-pressed',mode===name);
+  rows.forEach(({el,mix,soloButton,volume,gain},i)=>{
+    const active=selected.has(i),only=active&&selected.size===1;
+    el.classList.toggle('active',active&&!muted.has(T[i].family));
+    mix.checked=active;mix.disabled=only;
+    soloButton.setAttribute('aria-pressed',only);
+    volume.value=gain*100;
+    volume.style.setProperty('--value',volume.value+'%')
   });
-  if(!ids.includes(focus))focus=ids[0];
-  const target=activeSoon?null:clamp(Math.min(...ids.map(i=>T[i].at+(T[i].local?offset:0))),0,D-.01);
-  choose(ids,true,target)
-}
-function combine(i){
-  const bag=new Set(selected);
-  if(bag.has(i)){
-    if(bag.size===1)return;
-    bag.delete(i);
-  }else{
-    if(!demo){if(i===3)kits.forEach(k=>bag.delete(k));if(kits.includes(i))bag.delete(3)}
-    bag.add(i);focus=i;
+  for(const {family,ids,mix,soloButton,muteButton} of families){
+    const count=ids.filter(i=>selected.has(i)).length;
+    mix.checked=count===ids.length;
+    mix.indeterminate=count>0&&!mix.checked;
+    mix.disabled=mix.checked&&count===selected.size;
+    soloButton.setAttribute('aria-pressed',mix.disabled&&!muted.has(family));
+    muteButton.setAttribute('aria-pressed',muted.has(family))
   }
-  choose([...bag],true);
-}
-function download(i){
-  const a=document.createElement('a'),url=URL.createObjectURL(T[i].local||new Blob([bytes(encoded[i])],{type:'audio/flac'}));
-  a.href=url;a.download=T[i].file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-}
-function createRow(t,i){
-  t.color=t.color||color[i];t.w=bytes(t.wave);t.volume=1;
-  const row=document.createElement('div');row.className='row';row.style.setProperty('--t',t.color);
-  row.innerHTML='<div class="left"><span class="num">'+digits(i+1)+'</span><button class="name" title="查看音轨说明"></button><button class="solo">'+icon('play',10)+'独听</button><button class="mix"></button></div><div class="wave" title="点击定位"><canvas></canvas></div><div class="right"><input type="range" min="0" max="100" value="100"><output>0 dB</output><button class="save" title="保存单轨 FLAC">'+icon('file',16)+'</button></div>';
-  const el=k=>row.querySelector(k);
-  el('.name').title=t.label+' · 查看说明';el('.name').textContent=t.label;el('.name').onclick=()=>{focus=i;refresh();if(innerWidth<=920)document.querySelector('aside').scrollIntoView({block:'nearest',behavior:'smooth'})};
-  for(const [q,text,fn] of [['.solo','独听',solo],['.mix','多选',combine],['.save','保存',download]]){
-    el(q).setAttribute('aria-label',text+t.label);el(q).onclick=()=>fn(i);
-  }
-  const slider=el('input');slider.setAttribute('aria-label',t.label+'音量');
-  slider.oninput=()=>{
-    setRange(slider);t.volume=slider.value/100;
-    const db=t.volume>0?Math.round(20*Math.log10(t.volume))+' dB':'静音';
-    slider.title=db;el('output').textContent=db;
-    const item=live.find(x=>x.i===i);if(item)item.g.gain.setTargetAtTime(level(i),ctx.currentTime,.008);
-  };
-  slider.oninput();el('.wave').onclick=e=>{focus=i;locate(e)};
-  $('lanes').append(row);t.el=el;t.row=row;
-}
-function locate(e){
-  const r=e.currentTarget.getBoundingClientRect();seek(clamp((e.clientX-r.left)/r.width,0,.99999)*D)
-}
-function setupCanvas(c){
-  const w=c.clientWidth,h=c.clientHeight,k=Math.min(2,devicePixelRatio);
-  c.width=Math.round(w*k);c.height=Math.round(h*k);const g=c.getContext('2d');g.scale(k,k);return [g,w,h]
+  drawTime()
 }
 function paint(){
-  const w=$('ruler').clientWidth,n=Math.max(2,Math.floor(w/74)),step=[1,2,5,10,15,20,30,45,60,90,120,180,300,600].find(x=>D/x<=n)||D;
-  $('ruler').replaceChildren();
-  for(let j=0;j<D;j+=step){
-    if(j/D*w>w-35&&j>0)break;
-    const s=document.createElement('span');s.style.left=j/D*100+'%';s.textContent=time(j);$('ruler').append(s);
-  }
-  for(const t of T){
-    const [g,width,h]=setupCanvas(t.el('canvas')),map=t.w;
-    g.fillStyle='#30363b';for(let j=0;j<D;j+=step)g.fillRect(Math.round(width*j/D),0,.7,h);
-    g.fillStyle='#363d41';g.fillRect(0,h/2,width,.6);
-    if(t.local)g.translate(width*offset/D,0);
-    g.fillStyle=t.color;
-    for(let j=0;j<width;j+=2){
+  const scale=Math.min(2,devicePixelRatio);
+  rows.forEach(({canvas,peaks,color})=>{
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+    const g=canvas.getContext('2d');
+    g.scale(scale,scale);g.fillStyle=color;
+    const ratio=peaks.length/w;
+    for(let x=0;x<w;x+=3){
       let peak=0;
-      for(let k=Math.floor(j/width*map.length);k<Math.min(map.length,Math.ceil((j+2)/width*map.length));k++)peak=Math.max(peak,map[k]);
-      if(peak>0){const amp=peak/255*(h-8);g.fillRect(j,(h-amp)/2,1.5,amp)}
+      for(let j=Math.floor(x*ratio);j<Math.min(peaks.length,(x+3)*ratio);j++)peak=Math.max(peak,peaks[j]);
+      const size=Math.max(1,peak/255*(h-2));
+      g.fillRect(x,(h-size)/2,2,size)
     }
-  }
-  scopeCanvas=setupCanvas($('scope'));frame(true)
+  })
 }
-let scopeCanvas,lastPlot=-100,previousCue=-2;
-const pitch=p=>['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'][p%12]+(Math.floor(p/12)-1);
-function drawScope(t,x){
-  if(!scopeCanvas)return;
-  const [g,w,h]=scopeCanvas;g.clearRect(0,0,w,h);
-  const span=t.notes?.length&&bpm?beat*8:Math.min(8,D),a=x-span*.27,b=a+span;
-  if(t.notes?.length){
-    const active=t.notes.filter(n=>n[0]<b&&n[0]+n[1]>a);
-    const middle=active.length?Math.round(active.reduce((sum,n)=>sum+n[2],0)/active.length):t.mid;
-    const low=middle-12;
-    for(let p=low;p<low+25;p++){
-      g.fillStyle=[1,3,6,8,10].includes(p%12)?'#16191b':'#202427';g.fillRect(0,h*(low+24-p)/25,w,h/25-0.5)
-    }
-    for(let j=Math.ceil(a/beat);bpm&&j*beat<b;j++){
-      g.fillStyle=j%4===0?'#505759':'#32383a';g.fillRect((j*beat-a)/span*w,0,1,h)
-    }
-    const chords=new Set();
-    for(const [when,d,p,v] of active){
-      const on=when<=x&&when+d>x;if(on)chords.add(pitch(p));
-      g.globalAlpha=on?1:.51+.4*v/127;g.fillStyle=on?'#fff':t.color;
-      g.fillRect((when-a)/span*w,clamp((low+24-p)/25*h,1,h-6),Math.max(2,d/span*w-.8),h/25-.7)
-    }
-    g.globalAlpha=1;$('noteName').textContent=[...chords].join(' ')||'—';
-  }else{
-    g.fillStyle=t.color;
-    for(let j=0;j<w;j+=2){
-      const p=Math.floor((a+j/w*span-(t.local?offset:0))/D*t.w.length),v=(t.w[p]||0)/255;
-      if(v)g.fillRect(j,h/2-v*(h-12)/2,1.4,v*(h-12));
-    }
-    $('noteName').textContent=t.peak>0?(20*Math.log10(t.peak)).toFixed(1)+' dBFS':'静音';
-  }
-  g.fillStyle='#fff';g.fillRect(w*.27,0,1,h)
+function addRow(track,i){
+  const el=$('track').content.firstElementChild.cloneNode(true);
+  const mix=el.querySelector('.mix'),soloButton=el.querySelector('.solo');
+  const volume=el.querySelector('.volume'),wave=el.querySelector('.wave');
+  el.querySelector('.name').textContent=track.label;
+  el.querySelector('label').title=track.id==='percussion'
+    ?'包括鼓组里未单列的声音，可能含康加鼓、铃鼓、其他镲片和混响。'
+    :track.role==='residual'||track.id==='remainder'
+    ?'未能归到具体乐器的声音，可能含尾音、混响或音效。勾选可保留完整录音。'
+    :track.label+' · 加入或移出组合';
+  mix.onchange=()=>combine(i);
+  soloButton.setAttribute('aria-label','独听'+track.label);
+  soloButton.onclick=()=>solo(i);
+  volume.setAttribute('aria-label',track.label+'音量');
+  volume.oninput=()=>changeVolume(i);
+  wave.onclick=e=>{
+    const r=wave.getBoundingClientRect();
+    seek((e.clientX-r.left)/r.width*D)
+  };
+  const color=voices.includes(i)?'#f69e95':colors[instruments.indexOf(i)%colors.length];
+  rows.push({el,mix,soloButton,volume,gain:1,canvas:el.querySelector('canvas'),peaks:bytes(track.wave),color});
 }
-function frame(force=false){
-  const now=at();
-  if(playing&&now>=D){pause();position=0;refresh();return}
-  if(!force&&Math.abs(lastPlot-now)<.028)return;lastPlot=now;
-  $('clock').textContent=time(now);$('seek').value=now;setRange($('seek'));
-  $('lanes').style.setProperty('--cursor',now/D*100+'%');
-  const q=cues.findLastIndex(c=>c[0]<=now);
-  if(q!==previousCue){previousCue=q;Array.from($('cues').children).forEach((b,j)=>b.classList.toggle('on',j===q+1))}
-  const chord=chordAt(now);
-  $('epoch').textContent=[cues[q]?.[1],chord?.name||(demo?'':'和弦待定')].filter(Boolean).join(' · ');
-  $('epoch').title=demo?'依据重建谱标注':chord?'和弦匹配分数 '+chord.confidence:'缺少可靠的音高证据';
-  drawScope(T[focus],now)
+function addFamily(family,ids){
+  const label=familyNames[family],el=$('family').content.firstElementChild.cloneNode(true);
+  const mix=el.querySelector('.mix'),fold=el.querySelector('.fold'),children=el.querySelector('.children');
+  const soloButton=el.querySelector('.solo'),muteButton=el.querySelector('.mute');
+  el.querySelector('.name').textContent=label;
+  el.querySelector('.members').textContent=ids.length+' 轨 · '+ids.map(i=>T[i].label).join('、');
+  children.id='children-'+family;
+  children.append(...ids.map(i=>rows[i].el));
+  fold.setAttribute('aria-controls',children.id);
+  fold.onclick=()=>{
+    children.hidden=!children.hidden;
+    fold.setAttribute('aria-expanded',!children.hidden);
+    if(!children.hidden)paint()
+  };
+  mix.setAttribute('aria-label','选择整组'+label);
+  mix.onchange=()=>combine(...ids);
+  soloButton.setAttribute('aria-label','独听整组'+label);
+  soloButton.onclick=()=>solo(...ids);
+  muteButton.setAttribute('aria-label','静音整组'+label);
+  muteButton.onclick=()=>{
+    if(muted.has(family))muted.delete(family);else muted.add(family);
+    return updateLevels(ids)
+  };
+  families.push({family,ids,mix,soloButton,muteButton});
+  $('tracks').append(el)
 }
-function tick(){if(playing)frame();requestAnimationFrame(tick)}
-function refresh(){
-  const only=selected.size===1,running=playing||loading;
-  $('play').innerHTML=icon(running?'pause':'play',21);$('play').setAttribute('aria-label',running?'暂停':'播放');press($('loop'),!!loop);
-  $('bar').textContent=loop?time(loop[0])+' – '+time(loop[1]):'/ '+time(D);
-  $('mode').textContent=loading?'读取音轨…':(only?'独听 · '+T[[...selected][0]].label:'已选 '+selected.size+' 轨');
-  T.forEach((t,i)=>{
-    const active=selected.has(i),e=t.el;
-    t.row.classList.toggle('active',active);press(e('.solo'),only&&active);press(e('.mix'),active);e('.mix').innerHTML=icon(active?'check':'add',15);
-    e('.mix').title=active?'从合奏中移除':'加入合奏';e('.mix').disabled=only&&active;
-  });
-  groups.forEach(([,ids],i)=>press($('sets').children[i],ids.length===selected.size&&ids.every(k=>selected.has(k))));
-  const t=T[focus];
-  $('trackID').textContent='TRACK  '+digits(focus+1)+'  /  '+digits(T.length);
-  $('kind').textContent=t.local?'本机分轨':demo?t.family:focus<6?'模型分离':'鼓组估算';
-  $('scopeTitle').textContent=t.notes?.length?(demo?'重建音符':'估算音符'):'波形局部 · 峰值';
-  $('ab').hidden=!refTracks.length;
-  $('selected').textContent=t.label;$('selected').style.color=t.color;
-  const weak=info.signals?.[t.id]?.active===false;
-  $('detail').textContent=(weak?'该轨信号较弱，可能只有串音。':'')+(demo?t.detail:description[focus]);
-  $('ab').textContent=[...selected].some(i=>T[i].local)?'对照重建':'对照录音';
-  $('jump').innerHTML=icon('play',14)+'从 '+time(t.at)+' 独听';
-  frame(true)
-}
-function ensureAudio(){
-  if(ctx)return;
-  ctx=new AudioContext({sampleRate:44100});bus=ctx.createGain();
-  bus.gain.value=$('master').value/100;bus.connect(ctx.destination);
-}
-function renderGroups(){
-  $('sets').replaceChildren();
-  for(const [title,ids] of groups){
-    const b=document.createElement('button');b.textContent=title;b.onclick=()=>preset(ids);$('sets').append(b)
-  }
-}
-function auditionPair(){
-  const before=[...selected];
-  if(previousSelection){
-    choose(previousSelection,true);
-    previousSelection=before;
-    return
-  }
-  const hasLocal=[...selected].some(i=>T[i].local);
-  const families={guitar:['center','left','right'],piano:['piano'],bass:['bass'],
-    drums:['kick','snare','clap','rim','closed','open','shake','crash'],
-    other:['strings','pluck1','pluck2'],vocals:['lead','harmony']};
-  const matches=(i,j)=>families[T[j].id].includes(T[i].id);
-  const pairs=refTracks.filter(j=>hasLocal?selected.has(j):indexes.some(i=>selected.has(i)&&matches(i,j)));
-  const related=indexes.filter(i=>pairs.some(j=>matches(i,j)));
-  if(!related.length){$('hint').textContent='当前选择没有对应的已载入声部。';return}
-  const unchanged=indexes.filter(i=>selected.has(i)&&!related.includes(i));
-  choose([...unchanged,...(hasLocal?related:pairs)],true);
-  previousSelection=before
-}
-async function loadSources(files){
-  // 文件名取自本项目的本地分离器。只解码选中的 FLAC，不执行外部页面或脚本。
-  const ids=['guitar','piano','bass','drums','other','vocals'];
-  const labels=['吉他','钢琴','贝斯','完整鼓组','其他伴奏','人声'];
-  const incoming=[];
-  $('loadTracks').disabled=true;
-  try{
-    pause();ensureAudio();await ctx.resume();
-    for(const file of files){
-      const j=labels.findIndex((label,k)=>file.name===digits(k+1)+' '+label+'.flac');
-      if(j<0)continue;
-      if(incoming.some(v=>v.j===j))throw Error('请一次选择同一版本的分轨。');
-      const audio=await ctx.decodeAudioData(await file.arrayBuffer());
-      if(Math.abs(audio.duration-D)>12)throw Error('时长不匹配，请核对歌曲版本。');
-      const samples=audio.getChannelData(0),right=audio.getChannelData(audio.numberOfChannels-1);
-      const size=2300,peaks=new Float32Array(size);
-      let peak=0,at=0;
-      for(let n=0;n<samples.length;n+=3){
-        const k=Math.floor(n/audio.sampleRate/D*size);
-        if(k>=size)break;
-        const amp=Math.max(Math.abs(samples[n]),Math.abs(right[n]));
-        peaks[k]=Math.max(peaks[k],amp);
-        if(amp>peak){peak=amp;at=Math.max(0,n/audio.sampleRate-.5)}
-      }
-      const wave=btoa(String.fromCharCode(...peaks.map(v=>Math.round(255*Math.sqrt(v/Math.max(peak,.00001))))));
-      incoming.push({j,audio,track:{id:ids[j],label:'录音 · '+labels[j],at,peak,local:file,file:file.name,wave,color:color[j],
-        detail:'来自本地分离文件 '+file.name+'。'+description[j]+' 对照时保留当前时间。'}})
-    }
-    if(!incoming.length)throw Error('请选择本机分轨导出的 01–06 号 FLAC，可单独选择 06 人声.flac。');
-    pause();
-    while(T.length>coreCount){buffers.delete(T.length-1);T.pop().row.remove()}
-    groups.splice(baseGroups);refTracks.length=0;
-    for(const {track,audio} of incoming.sort((a,b)=>a.j-b.j)){
-      const i=T.length;T.push(track);buffers.set(i,Promise.resolve(audio));refTracks.push(i);createRow(track,i)
-    }
-    const singer=refTracks.find(i=>T[i].id==='vocals');
-    groups.push(['录音分轨',[...refTracks]]);
-    if(singer!=null)groups.push(['录音人声 + 重建',[...groups[1][1],singer]]);
-    $('origin').textContent=singer!=null?'已载入本地人声':'尚未载入人声';
-    $('refInfo').textContent='已载入 '+incoming.length+' 个分离声部，仅本次打开有效。';
-    $('offsetLabel').hidden=false;offset=0;$('offset').value=0;loop=null;previousSelection=null;
-    focus=singer??refTracks[0];selected=new Set([focus]);position=T[focus].at;
-    renderGroups();paint();refresh();$('hint').textContent='';
-  }catch(e){$('hint').textContent=e.message}
-  finally{$('loadTracks').disabled=false;$('imports').value=''}
+function addTracks(){
+  // 录音索引与打包顺序一致，分组只重新排列控件，不另建音源。
+  T.forEach(addRow);
+  T.forEach(({family},i)=>{
+    const ids=Object.hasOwn(familyNames,family)?all.filter(j=>T[j].family===family):[i];
+    if(ids.length===1)$('tracks').append(rows[i].el);
+    else if(i===ids[0])addFamily(family,ids)
+  })
 }
 function init(){
-  $('brand').innerHTML=[11,20,33,19,28,16,8].map(x=>'<span style="height:'+x+'px"></span>').join('');
-  $('desc').textContent=[demo?'听辨重建':'自动解析',bpm?bpm+' BPM':'速度待定',info.key||'调性待定','44.1 kHz'].join('　·　');
-  $('midi').hidden=!data.midi;
-  $('midi').onclick=()=>{
-    const anchor=document.createElement('a');
-    anchor.href='data:audio/midi;base64,'+data.midi;anchor.download=demo?'重建曲谱.mid':'估算音符.mid';anchor.click()
-  };
-  $('origin').textContent=demo?'原唱未载入':'本机分离';
-  $('refInfo').textContent=demo?'导唱为无词示例。可载入同版本的 01–06 号 FLAC。':'人声来自输入录音，可能含和声与串音。音符和和弦均为估算。';
-  if(demo){
-    $('loadTracks').hidden=false;$('loadTracks').onclick=()=>$('imports').click();
-    $('imports').onchange=e=>{loadSources([...e.target.files]);e.target.value=''};
-    $('ab').onclick=auditionPair;
-    $('offset').onchange=e=>{const pos=at();offset=clamp(Number(e.target.value),-12000,12000)/1000;e.target.value=offset*1000;seek(pos);paint()};
-    if(/^[A-Za-z0-9]{22}$/.test(data.spotifyId||'')){
-      $('spotify').href='https://open.spotify.com/track/'+data.spotifyId;$('spotify').hidden=false;
-    }
-  }
-  $('home').innerHTML=icon('home');$('loop').innerHTML=icon('loop');$('volIcon').innerHTML=icon('volume');
-  $('home').onclick=()=>{loop=null;seek(0)};
-  $('loop').onclick=()=>{
-    const x=at(),a=Math.min(x,Math.max(0,D-.5));
-    loop=loop?null:[a,Math.min(D,a+chunk)];seek(loop?a:x)
-  };
-  $('play').onclick=toggle;$('jump').onclick=()=>solo(focus);
-  $('master').oninput=e=>{setRange(e.target);if(bus)bus.gain.setTargetAtTime(e.target.value/100,ctx.currentTime,.012)};
-  setRange($('master'));$('seek').max=D;$('seek').oninput=e=>seek(Number(e.target.value));$('ruler').onclick=locate;
-  $('scopeTitle').textContent=demo?'实时音符　·　两小节':'波形局部　·　峰值';
-  $('tips').textContent='点「独听」只播放这一轨，自动跳到有声音的地方。点 ＋ 加入其他轨，点 ✓ 移除。点轨名看说明，点波形定位。';
-  $('about').textContent=demo?'独立音源重建，原录音的乐器型号和实际轨数未核实。':'六个模型声部另附三个鼓组估算轨。音符、调性与速度请对照录音核听。';
-  $('text').textContent=demo?(data.explanation||'按听辨记录重新演奏，素材由项目提供。')+' 载入同一版本的本地分轨后，可在相同位置切换录音与重建。偏移为正值时延后录音。':
-    '使用 Demucs 分离六个声部。主唱与和声可能共处一轨，钢琴与吉他可能串音。鼓组细分采用频谱与起音估计，选择子轨会自动取消完整鼓组。Basic Pitch 逐轨估算吉他、钢琴、贝斯和人声音符。MIDI 不包含歌声。'+(info.note||'')+(bpm?'':'未检出速度时 MIDI 使用 120 BPM 作为时间基准。');
-  $('credits').hidden=!demo;$('license').textContent=data.license||'';
-  $('explain').onclick=()=>$('help').showModal();$('close').onclick=()=>$('help').close();
-  renderGroups();
-  if(cues.length){
-    $('cues').innerHTML='<p>段落定位</p>';
-    cues.forEach(([s,label])=>{const b=document.createElement('button');const stamp=document.createElement('span');stamp.textContent=time(s);b.append(stamp,document.createTextNode(label));b.onclick=()=>{loop=null;start(s)};$('cues').append(b)})
-  }else $('cues').hidden=true;
-  T.forEach(createRow);refresh();paint();tick();window.addEventListener('resize',paint);
+  $('title').textContent=document.title;
+  $('duration').textContent=time(D);$('seek').max=D;
+  $('seek').oninput=e=>seek(Number(e.target.value));
+  $('play').onclick=()=>playing||loading?pause():start();
+  $('vocals').disabled=!voices.length;
+  $('backing').disabled=backingIndex<0;
+  for(const name in groups)$(name).onclick=()=>preset(name);
+  addTracks();refresh();paint();
+  window.addEventListener('resize',paint);
   document.addEventListener('keydown',e=>{
-    if($('help').open||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input')||e.repeat)return;
-    if(e.code==='Space'){e.preventDefault();toggle()}
-    if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();seek(clamp(at()+(e.key==='ArrowLeft'?-5:5),0,D))}
+    if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.matches('button,input'))return;
+    if(e.code==='Space'){e.preventDefault();$('play').click()}
+    if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();seek(at()+(e.key==='ArrowLeft'?-5:5))}
   });
+  function tick(){if(playing)drawTime();requestAnimationFrame(tick)}
+  requestAnimationFrame(tick)
 }
 </script>
-<script>encoded=__SOUNDS__;init();</script>
-</body></html>
+<script>const encoded=__SOUNDS__;init();</script>
+</body>
+</html>

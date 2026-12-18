@@ -7,7 +7,16 @@ import math
 import re
 import numpy as np
 import soundfile as sf
-from split import make_page, peaks, SR
+from split import ROOT, make_page as package_audio, peaks, SR
+
+
+def make_page(target, name, obj, audio_dir=None, *, bank=None):
+    template = (ROOT/'study_player.html').read_text()
+    for script in ('player_audio', 'player_editor', 'player_sampler'):
+        template = template.replace('__' + script.upper() + '__', (ROOT/(script + '.js')).read_text())
+    samples = json.dumps(bank or {}, separators=(',', ':')).replace('<', r'\u003c')
+    template = template.replace('__SAMPLES__', samples)
+    package_audio(target, name, obj, audio_dir, template=template)
 
 
 def build(folder, output):
