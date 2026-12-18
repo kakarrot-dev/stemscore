@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="24" role="img" aria-label="MIT 许可证">
+  <rect width="60" height="24" rx="4" fill="#292d32"/>
+  <path d="M9 5h7l4 4v10H9z M16 5v4h4 M12 12h5m-5 3h5" fill="none" stroke="#c4eb82" stroke-width="1.4" stroke-linejoin="round"/>
+  <text x="40" y="16.4" fill="#fff" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="500">MIT</text>
+</svg>

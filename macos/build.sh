@@ -15,6 +15,7 @@ res="$contents/Resources"
 mkdir -p "$contents/MacOS" "$res/engine/model" "$tmp/AppIcon.iconset"
 plutil -lint macos/Info.plist
 cp macos/Info.plist "$contents/"
+cp LICENSE "$res/StemScore-LICENSE.txt"
 cp engine/{split,accompaniment,instruments,timbre,track_plan,analysis_audio,drums,models}.py engine/player.html "$res/engine/"
 cp "${models[@]}" "$res/engine/model/"
 .venv/bin/python -B -c 'import sys, pathlib; assert sys.version_info[:2]==(3,12); print(pathlib.Path(sys._base_executable).resolve())' > "$res/python-runtime"

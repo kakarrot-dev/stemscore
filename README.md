@@ -1,12 +1,13 @@
 <div align="center">
   <img src=".github/assets/logo.png" width="80" alt="StemScore 多轨波形">
   <h1>StemScore</h1>
-  <p>在 Mac 上分开人声和伴奏，按音色拆分乐器，勾选想一起听的轨道。</p>
+  <p>开源的 macOS 音乐分轨工具。在本机分离人声和伴奏，独听乐器，或把底鼓和贝斯放在一起听。</p>
   <p>
-    <a href="Changelog.md"><img src=".github/assets/changes.svg" alt="开发版 · 变更记录"></a>
+    <a href="Changelog.md"><img src=".github/assets/changes.svg" alt="v1.0.0 · 变更记录"></a>
+    <a href="LICENSE"><img src=".github/assets/license.svg" alt="MIT 许可证"></a>
     <a href="AGENTS.md"><img src=".github/assets/guide.svg" alt="开发指南"></a>
   </p>
-  <p><a href="#在本机构建">在本机构建</a> · <a href="#怎样试听鼓件">试听鼓件</a> · <a href="#分离与输出">分轨流程</a></p>
+  <p><a href="#在本机构建">在本机构建</a> · <a href="#怎样试听鼓件">试听鼓件</a> · <a href="#分离与输出">分轨流程</a> · <a href="#参与贡献">参与贡献</a></p>
 </div>
 
 ## 试听一首歌
@@ -89,7 +90,16 @@
 
 ## 在本机构建
 
-需要 Apple Silicon、macOS 14.2 或更高版本、Xcode Command Line Tools、uv 和 Python 3.12。在仓库根目录运行以下命令。
+需要配备 Apple Silicon 的 Mac、macOS 14.2 或更高版本、Xcode Command Line Tools、uv 和 Python 3.12。首次构建需要联网下载依赖和约 1.4 GB 的默认模型。
+
+先获取源码。已有本地仓库时，直接进入仓库根目录。
+
+```sh
+git clone https://github.com/kakarrot-dev/stemscore.git
+cd stemscore
+```
+
+创建虚拟环境、安装模型并启动应用。
 
 ```sh
 uv venv --python 3.12 .venv
@@ -105,7 +115,7 @@ open build/器乐分轨.app
   <img src=".github/assets/macos-import.png" width="540" alt="器乐分轨的 macOS 主窗口，提示拖入本地歌曲，列出支持的音频格式和选择歌曲按钮">
 </p>
 
-默认安装并校验 [Demucs](https://github.com/facebookresearch/demucs) 和 [Mega 53 v1](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21)。构建脚本生成使用本地临时签名的 `build/器乐分轨.app`，并记录本机 Python 解释器的位置。换电脑、移动解释器或更新引擎、模板后，请重新构建。已有离线页保持原样。
+构建脚本生成使用本地临时签名的 `build/器乐分轨.app`，并记录本机 Python 解释器的位置。换电脑、移动解释器或更新引擎、模板后，请重新构建。已有离线页保持原样。
 
 ## 命令行
 
@@ -153,3 +163,20 @@ PYTHONPATH=engine .venv/bin/python -B tests/benchmark_score.py
 点「听 Spotify 原曲」会暂停本地音轨，由 Spotify 播放完整混音，页面跟随客户端的播放位置。点「回到分轨」会暂停原曲并从相近位置播放选中的本地音轨。位置可能受客户端延迟和歌曲版本影响。首次使用可能需要允许终端控制 Spotify。对照服务只监听本机 `127.0.0.1:18788`，用 Ctrl+C 关闭。它只传递播放指令和状态，不获取音频。请只打开自己生成的听辨页。
 
 </details>
+
+## 参与贡献
+
+- **反馈分轨问题**　请在 [Issues](https://github.com/kakarrot-dev/stemscore/issues) 中写明 macOS 和应用版本、音频格式、时间点、所选轨道，以及预期和实际听到的声音。例如「测试片段第 8 秒，独听底鼓时能听见军鼓尾音」。
+- **提供复现材料**　优先使用自制的短音频或生成信号的脚本。试听页内嵌录音，请勿上传无权分享的歌曲、分轨或试听页。贴日志前请隐去个人路径。
+- **提交改动**　Fork 仓库，从 `main` 新建分支，按[开发指南](AGENTS.md)修改。修复问题时请补充回归测试，在 Pull Request 中说明复现步骤、[验证结果](#开发与验证)和未验证的部分。不要提交模型、生成的音频或打包应用。
+
+## 技术致谢
+
+- [Demucs](https://github.com/facebookresearch/demucs) 提供六轨分离模型，用于分开人声和伴奏，并生成可导入混音软件的基础轨。
+- [MVSEP Mega 53 v1](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21) 提供乐器、鼓件和人声的识别线索。StemScore 结合这些线索与实际录音决定保留哪些轨道。
+- [PyTorch](https://pytorch.org/) 负责模型推理，[NumPy](https://numpy.org/) 和 [SoundFile](https://github.com/bastibe/python-soundfile) 用于音频处理和文件读写。
+- 旧版谱面工程使用 Basic Pitch、Beat This! 和 MuseScore General HQ。模型来源和校验方式见[安装脚本](engine/models.py)。
+
+## 许可证
+
+StemScore 的源代码和文档采用 [MIT 许可证](LICENSE)。第三方依赖、模型权重和采样库各自遵循上游许可。《夜曲》仅用于展示操作界面，仓库不附带歌曲或分轨录音。
