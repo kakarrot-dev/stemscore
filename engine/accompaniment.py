@@ -2,6 +2,8 @@
 import numpy as np
 
 from drums import _add_frames, _smooth, _spectrum
+from instruments import _frame_dot, select
+from timbre import family_evidence
 
 
 _STEMS = ('guitar', 'piano', 'bass', 'drums', 'other')
@@ -235,25 +237,89 @@ def _complementary(parent, candidates, remainder, sr):
     return True
 
 
-def partition_stem(parent, candidates, sr, *, sustain):
+def partition_stem(parent, candidates, sr, *, sustain, unmasked=None):
     """分配同一基础组的录音。已互补的候选保留原相位，过量或重叠时再分配。"""
+    # 若初筛只是在局部静音、淡入，用原始候选判断能否直通。淡入处与余量必然
+    # 同源，不能因几毫秒的交接而重算整曲的频谱，尤其是补零的首尾。
+    guides = unmasked if unmasked is not None else candidates
     remainder = parent.copy()
-    for audio in candidates.values():
+    for audio in guides.values():
         if audio.shape != parent.shape or not np.isfinite(audio).all():
             raise ValueError('细分乐器长度或数据异常。')
         remainder -= audio
 
-    projected = not _complementary(parent, candidates, remainder, sr)
+    projected = not _complementary(parent, guides, remainder, sr)
     if projected:
         tracks = _project_group(parent, candidates, sr)
+    else:
+        tracks = {k: v.copy() for k, v in candidates.items()} if sustain else dict(candidates)
+    if projected or guides is not candidates:
         remainder[:] = parent
         for audio in tracks.values():
             remainder -= audio
-    else:
-        tracks = {k: v.copy() for k, v in candidates.items()} if sustain else dict(candidates)
     if sustain and np.max(np.abs(remainder)) > 1e-6:
         _continue_phrases(tracks, remainder, candidates, sr, projected)
     return tracks, remainder
+
+
+def _vocal_echo(lead, harmony, sr):
+    """短延迟已由音色筛选复核。再查错开后仍高度一致的唱句回声。"""
+    size = round(2*sr)
+    radius = min(round(.4*sr), lead.shape[1]-1)
+    nfft = 1 << (size + 2*radius - 1).bit_length()
+    cross = np.zeros((2, 2, nfft//2+1), dtype=np.complex128)
+    # 第二轨前后留出延迟范围。分批累加互谱，长曲无需对整段录音做 FFT。
+    for start in range(0, lead.shape[1], size):
+        x = lead[:, start:start+size]
+        y = harmony[:, max(0, start-radius):start+size+radius]
+        if start == 0:
+            y = np.pad(y, ((0, 0), (radius, 0)))
+        cross += np.fft.rfft(x, nfft).conj()[:, None, :] * np.fft.rfft(y, nfft)[None, :, :]
+    # 两个声道直接相加会漏掉偏向一侧或反相的回声。对每个延迟的 2×2
+    # 互相关矩阵求奇异值之和，得到声像旋转或翻转后能匹配的最大内积。
+    (ll, lr), (rl, rr) = np.fft.irfft(cross)[..., :2*radius+1]
+    correlation = np.sqrt(ll*ll + lr*lr + rl*rl + rr*rr + 2*np.abs(ll*rr - lr*rl))
+    lag = int(correlation.argmax()) - radius
+    a = lead[:, max(0, -lag):lead.shape[1]-max(0, lag)]
+    b = harmony[:, max(0, lag):harmony.shape[1]-max(0, -lag)]
+    # 按对齐后的短窗累加相关上界。没有回声的独唱区间不应稀释短句的相关度。
+    step = round(.05*sr)
+    bound = np.sqrt(_frame_dot(a, a, step) * _frame_dot(b, b, step)).sum()
+    return correlation[lag+radius] > .9*max(bound, 1e-12)
+
+
+def split_vocals(vocals, estimates, sr=44100, *, instruments=None):
+    """只在总人声中能确认两条同时演唱的声部时细分。空结果表示保留总人声。"""
+    if not np.isfinite(sr) or sr < 1000:
+        raise ValueError('人声分析采样率无效。')
+    x = np.asarray(vocals, dtype=np.float32)
+    singers = {k: np.asarray(estimates[k], dtype=np.float32)
+               for k in ('lead-vocal', 'back-vocal') if estimates and k in estimates}
+    for audio in (x, *singers.values()):
+        if audio.ndim != 2 or audio.shape[0] != 2 or audio.shape != x.shape:
+            raise ValueError('人声与候选须为等长双声道录音。')
+        if not np.isfinite(audio.min(initial=0)) or not np.isfinite(audio.max(initial=0)):
+            raise ValueError('人声或候选含无效采样。')
+    if len(singers) < 2 or not x.shape[1]:
+        return {}
+
+    # 和声头可能把漏入 06 的旋律当成第二位歌手，用校正后的 01–05 排除同源片段。
+    selected = select(singers, {**(instruments or {}), 'vocals': x}, sr)
+    if len(selected) < 2 or _vocal_echo(selected['lead-vocal'], selected['back-vocal'], sr):
+        return {}
+    tracks, rest = partition_stem(x, selected, sr, sustain=False, unmasked=singers)
+    # 分配后再核对独立频谱。只看整曲音色差异会把一位歌手交替的唱句拆成两轨，
+    # 按整曲占比又会漏掉短暂的和声。要求可区分的同唱累计至少 0.3 秒。
+    evidence = family_evidence(tracks, sr)
+    if (not all(item['independent'] for item in evidence.values())
+            or not any(item.get('distinctSeconds', 0) >= .3 for item in evidence.values())):
+        return {}
+    if max(rest.max(), -rest.min()) > 1e-6:
+        tracks['vocal-remainder'] = rest
+    else:
+        # 只剩舍入误差，不另建一条近乎静音的录音，也不原地修改候选。
+        tracks['lead-vocal'] = np.subtract(x, tracks['back-vocal'], out=rest)
+    return tracks
 
 
 def _corrections(spectra, voice, guide, band, melodic, context):

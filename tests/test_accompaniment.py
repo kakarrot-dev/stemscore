@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from accompaniment import clean_accompaniment, partition_stem, stem_corrections
+from accompaniment import clean_accompaniment, partition_stem, split_vocals, stem_corrections
 
 
 STEMS = ('guitar', 'piano', 'bass', 'drums', 'other')
@@ -11,6 +11,124 @@ STEMS = ('guitar', 'piano', 'bass', 'drums', 'other')
 
 def empty_tracks(n):
     return {key: np.zeros((2, n), dtype='f') for key in STEMS}
+
+
+class VocalPartsTests(unittest.TestCase):
+    sr = 44100
+
+    def setUp(self):
+        t = np.arange(2*self.sr)/self.sr
+        self.lead = np.array([[.18], [.1]], 'f')*np.sin(2*np.pi*220*t+.5).astype('f')
+        self.harmony = np.array([[.06], [-.09]], 'f')*np.sin(2*np.pi*370*t+1).astype('f')
+
+    def test_aligned_singers_preserve_stereo_and_endpoints(self):
+        vocals = self.lead + self.harmony
+        candidates = {'lead-vocal': self.lead.copy(), 'back-vocal': self.harmony.copy()}
+        parts = split_vocals(vocals, candidates, self.sr)
+        self.assertEqual(parts.keys(), candidates.keys())
+        for name, expected in [('lead-vocal', self.lead), ('back-vocal', self.harmony)]:
+            self.assertEqual(parts[name].dtype, np.float32)
+            np.testing.assert_array_equal(candidates[name], expected)
+            np.testing.assert_allclose(parts[name], expected, atol=1e-7)
+        np.testing.assert_array_equal(vocals, self.lead+self.harmony)
+        np.testing.assert_allclose(sum(parts.values()), vocals, atol=1e-7)
+
+    def test_short_harmony_across_blocks_and_unassigned_sound(self):
+        # 和声只在长独唱中的半秒出现。两个候选的增益均偏高，不能直接叠加。
+        lead = np.tile(self.lead, 5)
+        start = 5*128*512 - self.sr//4
+        stop = start+self.sr//2
+        harmony = np.zeros_like(lead)
+        harmony[:, start:stop] = self.harmony[:, :stop-start]
+        unknown = .025*np.sin(np.arange(lead.shape[1])*2*np.pi*810/self.sr).astype('f')
+        vocals = lead+harmony+unknown
+        # 和声候选在其他时段含主唱副本，不能凭全曲相关性否决这句和声。
+        guide = .4*lead
+        guide[:, start:stop] = 1.3*harmony[:, start:stop]
+        guides = {'lead-vocal': 1.4*lead, 'back-vocal': guide}
+        parts = split_vocals(vocals, guides, self.sr)
+        self.assertEqual(set(parts), {'lead-vocal', 'back-vocal', 'vocal-remainder'})
+        np.testing.assert_allclose(sum(parts.values()), vocals, atol=1e-7)
+        central = slice(start+self.sr//10, stop-self.sr//10)
+        for key, ref in [('lead-vocal', lead), ('back-vocal', harmony), ('vocal-remainder', unknown)]:
+            np.testing.assert_allclose(parts[key][:, central]-ref[..., central], 0, atol=.001)
+        self.assertLess(np.max(np.abs(parts['back-vocal'][:, :start-self.sr//10])), 1e-6)
+
+    def test_single_voice_bleed_echo_and_brief_overlap_do_not_split(self):
+        a, b = self.lead, self.harmony
+        # 变音旋律的长延迟回声，不同音高同时出现仍是同一份录音。
+        delay = 3*self.sr//10
+        song = np.concatenate([y[:, :delay] for y in [a, b]*8], axis=1)
+        echo = np.pad(.3*song[:, :-delay], ((0, 0), (delay, 0)))
+        copy = np.roll(a, 42, axis=1)
+        indices = np.arange(a.shape[1])
+        alternate = indices < self.sr
+        for name, lead, back in [('weak', a, .01*b), ('same', a, .5*a),
+                                 ('reverb', a, .25*copy+.1*np.roll(a, 1200, axis=1)),
+                                 ('anti', a, -.3*copy), ('echo', song, echo), ('early', echo, song),
+                                 ('alternate', a*alternate, b*~alternate), ('spike', a, b*(indices < 500))]:
+            with self.subTest(name=name):
+                guides = {'lead-vocal': lead, 'back-vocal': back}
+                self.assertEqual(split_vocals(lead+back, guides, self.sr), {})
+        self.assertEqual(split_vocals(a, {'lead-vocal': a, 'back-vocal': b}, self.sr), {})
+
+    def test_instrument_bleed_is_not_harmony_and_quiet_vocal_copy_is_safe(self):
+        guide = {'lead-vocal': self.lead, 'back-vocal': self.harmony}
+        vocals = self.lead + self.harmony
+        self.assertFalse(split_vocals(vocals, guide, instruments={'piano': 2*self.harmony}))
+        for gain in (.01, -.01):
+            tracks = split_vocals(vocals, guide, instruments={'piano': gain*self.harmony})
+            np.testing.assert_allclose(tracks['back-vocal'], self.harmony, atol=1e-7)
+        piano = 2*self.harmony
+        piano[:, self.sr:] = 0
+        tracks = split_vocals(vocals, guide, instruments={'piano': piano})
+        np.testing.assert_allclose(tracks['back-vocal'][:, :self.sr//2], 0, atol=1e-7)
+        np.testing.assert_allclose(tracks['back-vocal'][:, -self.sr//2:], self.harmony[:, -self.sr//2:], atol=.001)
+        np.testing.assert_allclose(sum(tracks.values()), vocals, atol=1e-7)
+
+    def test_echo_of_one_short_phrase_in_a_long_solo(self):
+        t = np.arange(10*self.sr)/self.sr
+        # 非重复滑音在相隔 300 ms 的帧中音高不同，单靠局部频谱会误认成和声。
+        hz = 350 + 130*np.tanh(t-3.8)
+        lead = np.array([[.15], [.12]], 'f')*np.sin(2*np.pi*np.cumsum(hz)/self.sr).astype('f')
+        delay = 3*self.sr//10
+        start = 7*self.sr//2
+        end = start+self.sr
+        echo = np.zeros_like(lead)
+        echo[:, start:end] = .4*lead[:, start-delay:end-delay]
+        for right in (1, 0, -1):
+            shifted = echo.copy()
+            shifted[1] *= right
+            for a, b in [(lead, shifted), (shifted, lead)]:
+                with self.subTest(right=right, echo_first=a is shifted):
+                    guides = {'lead-vocal': a, 'back-vocal': b}
+                    self.assertEqual(split_vocals(a+b, guides, self.sr), {})
+
+    def test_opposite_pan_preserves_independent_harmony_but_rejects_echo(self):
+        lead, harmony = self.lead.copy(), self.harmony.copy()
+        lead[1] = harmony[0] = 0
+        guides = {'lead-vocal': lead, 'back-vocal': harmony}
+        parts = split_vocals(lead+harmony, guides, self.sr)
+        np.testing.assert_allclose(parts['back-vocal'], harmony, atol=1e-7)
+        # 滑音使原声与延迟副本在同一时刻具有不同的频率。
+        t = np.arange(lead.shape[1])/self.sr
+        lead[0] = .15*np.sin(2*np.pi*(220*t + 100*t*t))
+        delay = self.sr//4
+        echo = np.zeros_like(lead)
+        echo[1, delay:] = .5*lead[0, :-delay]
+        guides['back-vocal'] = echo
+        self.assertEqual(split_vocals(lead+echo, guides, self.sr), {})
+
+    def test_missing_and_invalid_singer_guides(self):
+        a = self.lead
+        for guides in ({}, {'lead-vocal': a}, {'back-vocal': a}):
+            self.assertEqual(split_vocals(a, guides, self.sr), {})
+        self.assertEqual(split_vocals(a[:, :0], {'lead-vocal': a[:, :0], 'back-vocal': a[:, :0]}, self.sr), {})
+        for bad in (a[0], a[:1], a[:, 1:], np.full_like(a, np.nan)):
+            with self.assertRaises(ValueError):
+                split_vocals(a, {'lead-vocal': a, 'back-vocal': bad}, self.sr)
+        with self.assertRaises(ValueError):
+            split_vocals(a, {}, 0)
 
 
 class AccompanimentTests(unittest.TestCase):

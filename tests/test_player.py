@@ -128,6 +128,86 @@ test().then(()=>document.body.dataset.result='ok')
   await preset('original');check(playing&&live.length===1,'单一音源未加载');pause()
 """)
 
+    def test_mix_wave_loop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t = np.arange(4*44100)/44100
+            def track(key, audio):
+                sf.write(root/(key+'.flac'), audio, 44100)
+                return dict(id=key, label=key, file=key+'.flac', **split.peaks(audio[None]))
+
+            tone = .1*np.sin(2*np.pi*220*t)
+            tracks = [track('vocals', tone*(t>2)), track('bass', tone)]
+            split.make_page(root, '拖选循环', dict(tracks=tracks, backing=track('accompaniment', tone), duration=4))
+            self.check_page(root/'分轨试听.html', """
+  const waves=[...document.querySelectorAll('.wave')],wave=waves[0],r=wave.getBoundingClientRect();
+  const pointer=(type,sec)=>wave['on'+type](new PointerEvent(type,{
+    isPrimary:true,pointerId:1,button:0,clientX:r.left+sec/D*r.width
+  }));
+  // 合成指针未在浏览器中按下，只有原生指针可以请求捕获。
+  wave.setPointerCapture=()=>{};
+  const looping=(a,b)=>live.length&&live.every(({source})=>
+    source.loop&&Math.abs(source.loopStart-a)<.01&&Math.abs(source.loopEnd-b)<.01);
+  check($('loop-section').hidden&&$('loop-clear').hidden,'没有听辨标注时出现段落循环');
+  pointer('pointerdown',0);await pointer('pointerup',.07);
+  check(!loop&&!playing&&$('loop-range').textContent.includes('0.08'),'过短的拖选区间应提示且不启动');
+  pointer('pointerdown',3);pointer('pointermove',1);
+  check(!playing&&waves.every(w=>Math.abs(parseFloat(getComputedStyle(w,'::before').width)-r.width/2)<1),
+    '拖动未在所有波形上预览区间');
+  await pointer('pointerup',1);wave.click();
+  check(looping(1,3)&&live.length===2&&Math.abs(position-1)<.01&&!$('loop-clear').hidden,'反向拖选未同步循环');
+  check(document.documentElement.scrollWidth<=innerWidth&&$('seek').clientWidth>40,'小屏循环控件挤压进度条');
+  pointer('pointerdown',1);pointer('pointermove',2);pointer('pointercancel',2);
+  check(looping(1,3)&&$('loop-range').textContent==='00:01 – 00:03','取消拖选未恢复原区间');
+  started=ctx.currentTime-4.25;
+  pause();const pos=position;
+  check(Math.abs(pos-1.25)<.1,'多次循环后暂停位置未回绕');
+  await $('play').onclick();
+  check(looping(1,3)&&position===pos,'暂停后继续丢失循环或位置');
+  await solo(1);await combine(0);
+  check(live.length===2&&looping(1,3)&&Math.abs(position-pos)<.1,'切换组合丢失循环或位置');
+  await preset('backing');
+  check(live.length===1&&live[0].i===backingIndex&&looping(1,3),'循环中切回伴奏叠轨或中断');
+  await $('loop-clear').onclick();
+  check(!loop&&!live[0].source.loop&&Math.abs(position-pos)<.1,'解除循环时错位或仍在循环');
+  pointer('pointerdown',-1);await pointer('pointerup',1);
+  pause();seek(0);await preset('vocals');
+  check(position===0&&looping(0,1),'从零秒独听跳出循环');
+  pointer('pointerdown',.5);await pointer('pointerup',.5);
+  check(looping(0,1)&&Math.abs(position-.5)<.01,'区内点按不应丢失循环');
+  pause();pointer('pointerdown',2);await pointer('pointerup',2);
+  check(!playing&&!loop&&Math.abs(position-2)<.01,'暂停后点按区间外未解除循环或意外播放')
+""", width=360)
+
+    def test_mix_section_loop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t = np.arange(2*44100)/44100
+            y = .1*np.sin(2*np.pi*220*t)
+            sf.write(root/'voice.flac', y, 44100)
+            voice = dict(id='vocals', label='人声', file='voice.flac', **split.peaks(y[None]))
+            listening = dict(model='GPT-6.3 Astra', tracks={}, mixes=[],
+                             sections=[dict(start=0, title='前奏', note='第一段'),
+                                       dict(start=.8, title='主歌', note='第二段')])
+            split.make_page(root, '段落循环', dict(tracks=[voice], listening=listening, duration=2))
+            self.check_page(root/'分轨试听.html', """
+  const repeat=$('loop-section'),sections=$('sections').children;
+  check(!repeat.hidden&&$('backing').disabled,'纯人声未显示段落循环');
+  await repeat.onclick();
+  check(playing&&live[0].source.loop&&loop[0]===0&&loop[1]===.8,'段落循环边界不正确');
+  await sections[1].onclick();
+  check(!loop&&!live[0].source.loop&&!repeat.hidden,'跳转至下一段仍循环旧段落');
+  pause();seek(1.2);await repeat.onclick();
+  check(position===.8&&live[0].source.loopStart===.8&&live[0].source.loopEnd===D,'末段未循环到曲尾');
+  await seek(.2);
+  check(!loop&&playing&&!live[0].source.loop,'播放中拖动进度条跳出区间未解除循环');
+  await repeat.onclick();pause();await $('loop-clear').onclick();
+  check(!playing&&!loop&&$('loop-clear').hidden,'暂停后解除循环意外播放');
+  await playLoop(.5,.58);
+  check(playing&&loop[0]===.5&&loop[1]===.58,'恰好 80 毫秒的区间应允许循环');
+  pause()
+""")
+
     def test_mix_families(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -248,6 +328,113 @@ test().then(()=>document.body.dataset.result='ok')
   check(hears(backingIndex)&&mixes[0].getAttribute('aria-pressed')==='false','回到伴奏仍叠放或选中推荐组合');
   pause()
 """, width=360)
+
+    def test_vocal_family_activity_and_cues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t = np.arange(4*44100)/44100
+            listening = dict(model='GPT-6.3 Astra',
+                             sections=[dict(start=0, title='前奏', note='听贝斯'),
+                                       dict(start=1.2, title='合唱<b>', note='核对和声')],
+                             tracks={'vocals': dict(at=1.2, note='整组说明'),
+                                     'lead-vocal': dict(at=1.5, note='主唱说明', uncertain=True)},
+                             mixes=[dict(label='人声与贝斯', tracks=['vocals', 'bass'])])
+            tracks = []
+            for key, label, hz, gain in [('lead-vocal', '主唱', 440, .2),
+                                         ('back-vocal', '和声人声', 330, .02),
+                                         ('vocal-remainder', '其余人声', 540, .001),
+                                         ('bass', '贝斯', 110, .1)]:
+                y = np.tile(gain*np.sin(2*np.pi*hz*t)*(t >= (0 if key=='bass' else 1.2)), (2, 1))
+                file = key+'.flac'
+                sf.write(root/file, y.T, 44100, subtype='PCM_24')
+                tracks.append(dict(id=key, family=split.track_family(key), label=label, file=file,
+                                   role='residual' if key=='vocal-remainder' else 'part',
+                                   activity=split.activity(y, listening['sections']), **split.peaks(y)))
+            source = dict(id='accompaniment', file='bass.flac')
+            split.make_page(root, '合唱', dict(tracks=tracks, backing=source, duration=4, listening=listening))
+            self.check_page(root/'分轨试听.html', """
+  const hears=(...ids)=>playing&&live.length===ids.length&&ids.every(i=>live.some(x=>x.i===i));
+  const voicesRow=$('children-vocals').previousElementSibling;
+  check(rows[2].el.querySelector('label').title.includes('主唱与和声'),'其余人声提示未说明人声余量');
+  await preset('vocals');
+  check(hears(0,1,2)&&position>1&&position<1.2,'拆开人声后首次播放未跳过静音前奏');
+  check(voicesRow.querySelector('.track-note').textContent==='整组说明','丢失人声整组听辨');
+  await voicesRow.querySelector('.listen-focus').onclick();
+  check(hears(0,1,2)&&position===1.2,'人声总轨定位未包括全部子轨');
+  const cues=rows[0].el.querySelectorAll('.listen-focus');
+  check(cues.length===2&&cues[0].textContent.includes('听辨推荐')&&cues[1].textContent.includes('较响片段'),'听辨与实测位置未区分');
+  await cues[1].onclick();check(hears(0)&&position===T[0].at,'较响片段未按实测定位');
+  await cues[0].onclick();check(hears(0)&&position===1.5,'听辨定位被覆盖');
+  await $('mixes').firstElementChild.onclick();check(hears(0,1,2,3),'人声推荐组合未包含所有子轨');
+  await preset('original');check(hears(0,1,2,backingIndex),'原曲重复叠放或漏掉人声');
+  const source=live[0].source;
+  $('activity').open=true;await new Promise(resolve=>$('activity').addEventListener('toggle',resolve,{once:true}));
+  const levels=$('levels'),cell=(i,j)=>levels.tBodies[0].rows[i].cells[j+1].firstChild;
+  check(live[0].source===source&&levels.tBodies[0].rows.length===4,'开关活动表导致重播或出现未展示的总轨');
+  check(levels.tHead.textContent.includes('合唱<b>')&&!levels.querySelector('b'),'标题没有按纯文本展示');
+  check(cell(0,0).textContent==='—'&&cell(0,1).textContent==='-17'&&cell(1,1).textContent==='-37','段落电平错误');
+  check(levels.tBodies[0].rows[0].cells[0].textContent.includes('待核'),'音色存疑标记缺失');
+  $('floor').value=-30;$('floor').oninput();
+  check(cell(1,1).textContent==='—'&&live[0].source===source,'显示门限改变声音或未隐藏弱区间');
+  await cell(1,1).onclick();check(hears(1)&&position===1.2,'从格子独听错误');
+  await $('loop-section').onclick();
+  $('cell-action').value='add';await cell(3,1).onclick();
+  check(hears(1,3)&&loop[0]===1.2&&loop[1]===4,'加入当前组合后丢失和声或循环');
+  await levels.tHead.querySelector('button').onclick();
+  check(hears(1,3)&&!loop&&position===0,'按列跳转未保留组合或解除旧循环');
+  pause();$('interval').value='1';$('interval').onchange();
+  check(!playing&&levels.tHead.rows[0].cells.length===5&&cell(3,0).textContent==='-23','按时间显示强弱错误');
+  check(document.documentElement.scrollWidth<=innerWidth,'活动表小屏外溢');
+  const arrow=new KeyboardEvent('keydown',{key:'ArrowRight',code:'ArrowRight',bubbles:true,cancelable:true});
+  $('interval').dispatchEvent(arrow);
+  const space=new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true});
+  $('activity').querySelector('summary').dispatchEvent(space);
+  check(!playing&&!loading&&!arrow.defaultPrevented&&!space.defaultPrevented,'播放快捷键拦截折叠或下拉选择');
+  await preset('original');await cell(3,1).onclick();
+  check(hears(0,1,2,backingIndex),'重复加入已选轨导致伴奏意外拆分');
+  await voicesRow.querySelector('.mute').onclick();
+  await cell(1,1).onclick();check(hears(1,3),'加入和声唤醒了整组静音的其他人声');
+  await preset('vocals');check(hears(0,1,2),'人声预设没恢复子轨');
+  await preset('backing');check(hears(backingIndex),'人声与伴奏重复');
+  pause()
+""", width=360)
+
+    def test_activity_without_listening_and_long_track(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            y = np.zeros((2, 4*44100), dtype='f')
+            y[:, 2*44100:] = .1*np.sin(np.arange(2*44100)*.2)
+            sf.write(root/'voice.flac', y.T, 44100)
+            track = dict(id='vocals', label='人声', file='voice.flac',
+                         activity=split.activity(y, None), **split.peaks(y))
+            split.make_page(root, '独唱', dict(tracks=[track], duration=4))
+            self.check_page(root/'分轨试听.html', """
+  check(!$('activity').hidden&&$('listening').hidden,'无标注页面的区间不可用');
+  const cue=rows[0].el.querySelector('.listen-auto');
+  await cue.onclick();check(playing&&position===T[0].at&&position>1.8,'无标注时未找到较响片段');
+  pause();$('activity').open=true;await new Promise(resolve=>$('activity').addEventListener('toggle',resolve,{once:true}));
+  check($('levels').tHead.textContent.includes('00:00.25'),'短片段时间精度不足');
+  await seek(2.2);check($('levels').querySelector('[aria-current=true]').textContent==='00:02','活动表未跟随暂停定位')
+""")
+            # 仅检验 20 分钟上限的表格，不创建和解码长录音。
+            track['activity']['db'] = [-50.] * 4800
+            split.make_page(root, '长曲', dict(tracks=[track], duration=1200))
+            self.check_page(root/'分轨试听.html', """
+  $('activity').open=true;await new Promise(resolve=>$('activity').addEventListener('toggle',resolve,{once:true}));
+  const cells=$('levels').querySelectorAll('td button');
+  check(cells.length===40&&cells[39].textContent==='-50'&&!ctx,'长曲未分段或意外解码')
+""")
+            sections = [dict(start=i*9, title=f'段落{i+1}', note='听人声') for i in range(121)]
+            listening = dict(sections=sections, model='GPT-6.3 Astra', tracks={}, mixes=[])
+            track['activity']['sections'] = [-60.] * 120 + [-25.]
+            split.make_page(root, '长曲', dict(tracks=[track], listening=listening, duration=1200))
+            self.check_page(root/'分轨试听.html', """
+  $('activity').open=true;await new Promise(resolve=>$('activity').addEventListener('toggle',resolve,{once:true}));
+  check($('levels').querySelectorAll('td').length===120,'段落过多未分页');
+  $('interval').selectedIndex=1;$('interval').onchange();
+  check($('levels').querySelectorAll('td').length===1&&$('levels').querySelector('td').textContent==='-25','跨页电平错位');
+  await seek(1082);check($('levels').querySelector('[aria-current=true]').textContent.includes('段落121'),'跨页段落错位')
+""")
 
     def test_mix_five_drum_parts(self):
         with tempfile.TemporaryDirectory() as tmp:

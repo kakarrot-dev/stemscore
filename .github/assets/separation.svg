@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="446" viewBox="0 0 680 446" role="img" aria-labelledby="title description">
   <title id="title">StemScore 本机分轨流程</title>
-  <desc id="description">从歌曲中分开人声和伴奏，只在伴奏中识别乐器。校正串音和尾音后细分可辨认的鼓件，生成同步 FLAC 文件和离线组合试听页。</desc>
+  <desc id="description">从歌曲中分开人声和伴奏，只在伴奏中识别乐器。校正串音和尾音后按辨识结果细分人声和鼓件，生成同步 FLAC 文件和离线组合试听页。</desc>
   <style>
     text { fill: #f3f5f6; font: 600 22px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; text-anchor: middle }
     .note { font-size: 19px; font-weight: 400; fill: #c3ccd2 }
@@ -31,7 +31,7 @@
     <path d="M-10 0a10 10 0 0 0 20 0M0 10v4m-5 0h10"/>
   </g>
   <text x="193" y="144">人声</text>
-  <text class="note" x="176" y="174">主唱与和声保留在同一轨</text>
+  <text class="note" x="176" y="174">保留完整人声供细分</text>
   <path class="icon" stroke="#72c9ef" d="M466 133v9m6-16v22m6-17v12m6-15v18m6-12v6"/>
   <text x="521" y="144">伴奏</text>
   <text class="note" x="504" y="174">按音色识别乐器和鼓组</text>
@@ -39,7 +39,7 @@
   <rect x="104" y="240" width="472" height="56" rx="12" fill="#202b22" stroke="#496443"/>
   <text class="step" x="225" y="275">校正串音与尾音</text>
   <path class="icon" stroke="#c3fa92" d="M317 268h34m-7-7 7 7-7 7"/>
-  <text class="step" x="448" y="275">细分可辨认的鼓件</text>
+  <text class="step" x="448" y="275">细分人声和鼓件</text>
 
   <g class="icon" stroke="#f3bc75" transform="translate(-5 0)">
     <path d="M92 365h22m-22 8h22m-22 8h22"/>
@@ -52,5 +52,5 @@
     <path d="M439 369l6 4-6 4z" fill="#96d9ba" stroke-width="1.5"/>
   </g>
   <text x="522" y="380">离线试听页</text>
-  <text class="note" x="504" y="409">独听、自由组合、调整音量</text>
+  <text class="note" x="504" y="409">独听、自由组合、循环对比</text>
 </svg>

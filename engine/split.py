@@ -14,7 +14,7 @@ from demucs.apply import apply_model
 from demucs.states import load_model
 import julius
 from analysis_audio import signal_levels
-from accompaniment import clean_accompaniment, partition_stem, stem_corrections
+from accompaniment import clean_accompaniment, partition_stem, split_vocals, stem_corrections
 from drums import KIT_LABELS, split_kit
 from instruments import DRUM_HEADS, INSTRUMENTS, extract_candidates, refine_groups, select, take_drum_guides
 from listening import load_listening
@@ -28,6 +28,7 @@ labels={'guitar':'吉他','piano':'钢琴','bass':'贝斯','drums':'完整鼓组
 BASE = {key: labels[key] for key in list(labels)[:6]}
 RESIDUALS = {'guitar-remainder': ('guitar', '其余吉他'),
              'piano-remainder': ('piano', '其余键盘'),
+             'vocal-remainder': ('vocals', '其余人声'),
              'percussion': ('drums', KIT_LABELS['percussion']),
              'remainder': ('other', '未归类声音'),
              'faint': ('unassigned', '微弱声部')}
@@ -144,6 +145,33 @@ def peaks(y):
     waveform=(np.sqrt(z/max(1e-8,maximum))*255).round().astype('uint8')
     return dict(peak=maximum,at=round(start,3),wave=base64.b64encode(waveform.tobytes()).decode('ascii'))
 
+
+def activity(y, sections):
+    """按实际导出增益计算双声道 RMS。段落按原始采样边界汇总，不跨段平均分贝。"""
+    frames = y.shape[1]
+    step = SR // 4
+    end = frames // step * step
+    windows = y[:, :end].reshape(2, -1, step)
+    power = np.einsum('ijk,ijk->j', windows, windows, dtype=np.float64) / (2 * step)
+
+    def mean_power(a, b):
+        clip = y[:, a:b]
+        if not clip.size:
+            return 0.
+        return np.einsum('ij,ij->', clip, clip, dtype=np.float64) / clip.size
+
+    def db(values):
+        return np.round(10 * np.log10(np.maximum(values, 1e-12)), 1).tolist()
+
+    if end < frames:
+        power = np.append(power, mean_power(end, frames))
+    result = dict(step=step / SR, db=db(power))
+    if sections:
+        edges = [round(s['start'] * SR) for s in sections] + [frames]
+        result['sections'] = db([mean_power(a, b) for a, b in zip(edges, edges[1:])])
+    return result
+
+
 def mix_tracks(parts, candidates, backing):
     """每个声部只出现一次。未能归类的声音也保留在伴奏中。"""
     signals = signal_levels(parts, SR)
@@ -211,28 +239,45 @@ def write(target, x, parts, name, *, listening=None):
     drum_guides = {}
     guide = None
     model_dir = ROOT / 'model'
-    if np.any(backing) and any((model_dir / f).exists() for f in ('mega.ckpt', 'mega.yaml')):
+    mega = any((model_dir / f).exists() for f in ('mega.ckpt', 'mega.yaml'))
+    if np.any(backing) and mega:
         with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
             if route == 'vocal-and-instrumental':
                 guide = extract_candidates(x, model_dir, scratch,
-                                           lambda f, msg: progress(30 + 19*f, msg), reference=True).get('vocal')
-            start = 49 if route == 'vocal-and-instrumental' else 30
+                                           lambda f, msg: progress(30 + 14*f, msg), reference=True).get('vocal')
+            start = 44 if route == 'vocal-and-instrumental' else 30
             # 宽泛的打击乐估计会重复覆盖具体鼓件，直接从鼓组余量取得该轨。
             active = signal_levels(parts, SR)['drums']['active']
             drum_heads = DRUM_HEADS.keys() - {'percussion'} if active else False
             raw = extract_candidates(torch.from_numpy(backing), model_dir, scratch,
-                                     lambda f, msg: progress(start + (79-start)*f, msg),
+                                     lambda f, msg: progress(start + (65-start)*f, msg),
                                      drum_heads=drum_heads)
             drum_guides = take_drum_guides(raw)
-            progress(79, '按音色区分配器')
+            progress(65, '按音色区分配器')
             refine_groups(raw, parts)
             candidates = select(raw, parts, inplace=True)
             del raw
     tracks = mix_tracks(parts, candidates, backing)
     del candidates
-    progress(81, '核对乐器尾音和残留人声')
+    progress(67, '核对乐器尾音和残留人声')
     finish_mix(parts, tracks, backing, guide)
     del guide
+    # 先归还串音再细分，主唱和和声只使用最终的 06 人声。
+    if 'vocals' in tracks and mega:
+        with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
+            progress(68, '区分主唱与和声')
+            singers = extract_candidates(torch.from_numpy(parts['vocals']), model_dir, scratch,
+                                         lambda f, msg: progress(68 + 14*f, msg), vocals=True)
+            music = {k: parts[k] for k in BASE if k != 'vocals'} if route != 'voice' else None
+            voices = split_vocals(parts['vocals'], singers, SR, instruments=music)
+            if voices:
+                del tracks['vocals']
+                expanded = {}
+                for key, audio in voices.items():
+                    label = RESIDUALS[key][1] if key in RESIDUALS else INSTRUMENTS[key][0]
+                    expanded[key] = (label, audio)
+                tracks = expanded | tracks
+            del singers
     # 在人声校正阶段保留完整鼓组。试听页只用细分录音，04 仍供整组导入。
     if 'drums' in tracks and drum_guides:
         progress(83, '从鼓组细分鼓件和其他打击乐')
@@ -279,6 +324,7 @@ def export_mix(target, x, parts, name, tracks, backing, *, listening=None):
             meta[key] = dict(id=key, label=title, file=filename, **peaks(y))
             if key in tracks:
                 meta[key].update(family=track_family(key), role='residual' if key in RESIDUALS else 'part')
+                meta[key]['activity'] = activity(y, listening['sections'] if listening else None)
     progress(98, '生成组合试听页')
     data = dict(duration=x.shape[-1]/SR, gain=gain,
                 tracks=[meta[k] for k in tracks], backing=meta.get('accompaniment'))

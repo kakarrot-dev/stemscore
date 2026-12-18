@@ -15,6 +15,17 @@ import study
 
 
 class PipelineTests(unittest.TestCase):
+    def test_activity_uses_stereo_power_exact_sections_and_final_samples(self):
+        sr = split.SR
+        y = np.zeros((2, sr // 2 + 3), dtype='f')
+        y[:, :sr//10] = [[.1], [-.1]]
+        y[0, -3:] = .5
+        levels = split.activity(y, [{'start': 0}, {'start': .1}, {'start': .5}])
+        self.assertEqual(levels['step'], .25)
+        self.assertEqual(levels['db'], [-24., -120., -9.])
+        self.assertEqual(levels['sections'], [-20., -120., -9.])
+        self.assertEqual(split.activity(y*.5, None)['db'], [-30., -120., -15.1])
+
     def test_listening_sidecar_only_for_matching_recording(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             folder = Path(tmp)

@@ -33,19 +33,85 @@ class SourceTests(unittest.TestCase):
         backing = self.keys.copy()
         with tempfile.TemporaryDirectory() as folder, patch('split.ROOT', Path(folder)), \
                 patch('split.prepare_sources', return_value=(backing, 'vocal-and-instrumental')), \
-                patch('split.extract_candidates', side_effect=[{'vocal': self.voice}, {}]) as model, \
+                patch('split.extract_candidates', side_effect=[{'vocal': self.voice}, {}, {}]) as model, \
                 patch('split.finish_mix') as finish, patch('split.export_mix'), \
                 contextlib.redirect_stdout(io.StringIO()):
             (split.ROOT/'model').mkdir()
             (split.ROOT/'model/mega.ckpt').touch()
             split.write(split.ROOT/'result', x, self.parts, 'test')
-        reference, instruments_only = model.call_args_list
+        reference, instruments_only, singers = model.call_args_list
         self.assertTrue(reference.kwargs['reference'])
         self.assertIs(reference.args[0], x)
         self.assertFalse(instruments_only.kwargs.get('reference', False))
         self.assertFalse(instruments_only.kwargs['drum_heads'])
         np.testing.assert_array_equal(instruments_only.args[0].numpy(), self.keys)
         self.assertIs(finish.call_args.args[-1], self.voice)
+        self.assertTrue(singers.kwargs['vocals'])
+        self.assertFalse(singers.kwargs.get('reference', False))
+        np.testing.assert_array_equal(singers.args[0].numpy(), self.voice)
+
+    def test_corrected_vocals_split_without_layering_master(self):
+        harmony = .5 * tone(494)
+        rest = .02 * tone(181)
+        music = self.keys.copy()
+        full = self.voice + harmony + rest
+        x = torch.from_numpy(music + full)
+        self.parts.update(piano=music + rest, vocals=self.voice + harmony)
+        backing = self.parts['piano'].copy()
+
+        def correct(parts, tracks, backing, guide):
+            parts['vocals'] += rest
+            parts['piano'] -= rest
+            backing -= rest
+
+        def candidates(audio, *args, **options):
+            if options.get('vocals'):
+                np.testing.assert_array_equal(audio.numpy(), full)
+                return {'lead-vocal': self.voice, 'back-vocal': harmony}
+            return {}
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            dest = Path(tmp)
+            with patch('split.prepare_sources', return_value=(backing, 'vocal-and-instrumental')), \
+                    patch('split.finish_mix', side_effect=correct), \
+                    patch('split.extract_candidates', side_effect=candidates):
+                split.write(dest, x, self.parts, '合唱')
+            page = (dest/'分轨试听.html').read_text()
+            data = json.loads(page.split('const data=', 1)[1].split(';\n', 1)[0])
+            tracks = {t['id']: t for t in data['tracks']}
+            self.assertNotIn('vocals', tracks)
+            voices = {k: sf.read(dest/t['file'])[0].T for k, t in tracks.items() if t['family'] == 'vocals'}
+            self.assertEqual(set(voices), {'lead-vocal', 'back-vocal', 'vocal-remainder'})
+            self.assertEqual(tracks['vocal-remainder']['role'], 'residual')
+            for key, audio in voices.items():
+                self.assertGreaterEqual(int(tracks[key]['file'][:2]), 7)
+                self.assertEqual(tracks[key]['activity'], split.activity(audio, None))
+            master = sf.read(dest/'06 人声.flac')[0].T
+            np.testing.assert_allclose(master, full * data['gain'], atol=1e-6)
+            np.testing.assert_allclose(sum(voices.values()), master, atol=1e-6)
+            visible = sum(sf.read(dest/t['file'])[0].T for t in data['tracks'])
+            np.testing.assert_allclose(visible, x.numpy() * data['gain'], atol=1e-6)
+
+    def test_voice_only_exports_full_master_and_only_singer_parts_in_player(self):
+        voices = {'lead-vocal': self.voice, 'back-vocal': .6*self.keys}
+        self.parts['vocals'] = sum(voices.values())
+        x = torch.from_numpy(self.parts['vocals'])
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), \
+                patch('split.extract_candidates', return_value=voices) as extract:
+            dest = Path(tmp)
+            split.write(dest, x, self.parts, '纯人声')
+            extract.assert_called_once()
+            self.assertTrue(extract.call_args.kwargs['vocals'])
+            self.assertFalse((dest/'伴奏.flac').exists())
+            raw = (dest/'分轨试听.html').read_text().split('const data=', 1)[1].split(';\n', 1)[0]
+            data = json.loads(raw)
+            self.assertIsNone(data['backing'])
+            self.assertEqual({t['id'] for t in data['tracks']}, set(voices))
+            self.assertTrue(all(t['family'] == 'vocals' for t in data['tracks']))
+            children = sum(sf.read(dest/t['file'])[0] for t in data['tracks'])
+            master = sf.read(dest/'06 人声.flac')[0]
+            np.testing.assert_allclose(children, master, atol=1e-6)
+            np.testing.assert_allclose(master, x.numpy().T * data['gain'], atol=1e-6)
 
     def test_write_skips_drum_heads_for_inaudible_bleed(self):
         self.parts.update(piano=self.keys.copy(), drums=.001*self.voice)
@@ -88,6 +154,9 @@ class SourceTests(unittest.TestCase):
         finish_mix = split.finish_mix
 
         def check_candidates(audio, *args, **options):
+            if options.get('vocals'):
+                np.testing.assert_array_equal(audio.numpy(), self.parts['vocals'])
+                return {}
             self.assertFalse(options.get('vocals', False))
             if options.get('reference'):
                 self.assertIs(audio, mix)
@@ -117,9 +186,10 @@ class SourceTests(unittest.TestCase):
                     patch('split.select', wraps=split.select) as select, \
                     patch('split.finish_mix', side_effect=check_finish) as finish:
                 split.write(dest, mix, self.parts, '鼓件')
-            reference, instrumental = model.call_args_list
+            reference, instrumental, singing = model.call_args_list
             self.assertTrue(reference.kwargs['reference'])
             self.assertFalse(instrumental.kwargs.get('reference', False))
+            self.assertTrue(singing.kwargs['vocals'])
             for stage in (refine, select):
                 stage.assert_called_once()
                 self.assertEqual(set(stage.call_args.args[0]), {'acoustic-piano'})

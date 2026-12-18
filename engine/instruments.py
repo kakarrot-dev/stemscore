@@ -547,7 +547,11 @@ def select(candidates, parents, sr=44100, *, inplace=False):
             if not np.any(valid & (power[k] > 0)):
                 continue
             if k in parents:
-                valid &= np.abs(_frame_dot(x, y, size)) <= .72 * np.sqrt(e * power[k])
+                copied = np.abs(_frame_dot(x, y, size)) > .72 * np.sqrt(e * power[k])
+                if parent == 'vocals':
+                    # 伴奏中远弱于候选的同源录音更可能是人声漏出，不能据此挖掉和声。
+                    copied &= power[k] >= .25 * e
+                valid &= ~copied
             else:
                 valid &= ~_candidate_conflicts(key, x, k, y, valid, agreement, power, size, sr)
         if key == 'acoustic-piano':
