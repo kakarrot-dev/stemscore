@@ -1,9 +1,11 @@
 from pathlib import Path
 import contextlib
+import hashlib
 import io
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 import numpy as np
 import soundfile as sf
 
@@ -13,6 +15,33 @@ import study
 
 
 class PipelineTests(unittest.TestCase):
+    def test_listening_sidecar_only_for_matching_recording(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            folder = Path(tmp)
+            path = folder / '练习.wav'
+            tone = .1*np.sin(np.arange(split.SR)*.05)
+            sf.write(path, tone, split.SR)
+            mark = dict(source_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                        model='GPT-6.3 Astra', sections=[dict(start=0, title='前奏', note='听</script>音色')])
+            sidecar = folder / '练习.wav.听辨.json'
+            sidecar.write_text(json.dumps(mark), encoding='utf-8')
+            parts = {k: np.zeros((2, split.SR), dtype='float32') for k in split.BASE}
+            parts['vocals'][:] = tone
+            with patch('split.separate', return_value=parts):
+                split.main(path, folder)
+            dest = folder / '练习 · 器乐分轨'
+            page = (dest/'分轨试听.html').read_text()
+            raw = page.split('const data=', 1)[1].split(';\n', 1)[0]
+            self.assertNotIn('</script>', raw)
+            meta = json.loads(raw)
+            self.assertEqual(meta['listening']['sections'], mark['sections'])
+            self.assertEqual([t['id'] for t in meta['tracks']], ['vocals'])
+            wrong = folder / '另一个版本.json'
+            wrong.write_text(json.dumps(mark | {'source_sha256': '0'*64}), encoding='utf-8')
+            with patch('split.separate') as separate, self.assertRaisesRegex(ValueError, '不匹配'):
+                split.main(path, folder, listening_path=wrong)
+            separate.assert_not_called()
+
     def test_silence(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

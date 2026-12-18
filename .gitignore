@@ -17,6 +17,7 @@ engine/cache/
 engine/packages/
 study.json
 解析.json
+*.听辨.json
 .processing-*/
 results/
 local/

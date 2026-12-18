@@ -17,6 +17,7 @@ from analysis_audio import signal_levels
 from accompaniment import clean_accompaniment, partition_stem, stem_corrections
 from drums import KIT_LABELS, split_kit
 from instruments import DRUM_HEADS, INSTRUMENTS, extract_candidates, refine_groups, select, take_drum_guides
+from listening import load_listening
 from track_plan import plan_tracks
 from models import DEMUCS, DEMUCS_SHA
 
@@ -204,7 +205,7 @@ def finish_mix(parts, tracks, backing, guide):
         parts['vocals'] -= total
 
 
-def write(target, x, parts, name):
+def write(target, x, parts, name, *, listening=None):
     backing, route = prepare_sources(x, parts)
     candidates = {}
     drum_guides = {}
@@ -245,10 +246,10 @@ def write(target, x, parts, name):
                     expanded[key] = item
             tracks = expanded
     del drum_guides
-    export_mix(target, x, parts, name, tracks, backing)
+    export_mix(target, x, parts, name, tracks, backing, listening=listening)
 
 
-def export_mix(target, x, parts, name, tracks, backing):
+def export_mix(target, x, parts, name, tracks, backing, *, listening=None):
     # 01–06 仍可导入已有听辨工程。页面只嵌入可直接相加的分轨和伴奏。
     files = {k: (label, parts[k]) for k, label in BASE.items()}
     for key, item in tracks.items():
@@ -279,8 +280,11 @@ def export_mix(target, x, parts, name, tracks, backing):
             if key in tracks:
                 meta[key].update(family=track_family(key), role='residual' if key in RESIDUALS else 'part')
     progress(98, '生成组合试听页')
-    make_page(target, name, dict(duration=x.shape[-1]/SR, gain=gain,
-                                tracks=[meta[k] for k in tracks], backing=meta.get('accompaniment')))
+    data = dict(duration=x.shape[-1]/SR, gain=gain,
+                tracks=[meta[k] for k in tracks], backing=meta.get('accompaniment'))
+    if listening is not None:
+        data['listening'] = listening
+    make_page(target, name, data)
 
 
 def make_page(target,name,obj,audio_dir=None,*,template=None):
@@ -304,7 +308,7 @@ def make_page(target,name,obj,audio_dir=None,*,template=None):
         f.write(']')
         f.write(tail)
 
-def main(src,parent,*,writer=None):
+def main(src,parent,*,writer=None,listening_path=None):
     torch.set_num_threads(min(6,os.cpu_count() or 4))
     progress(1,'在本机读取音频')
     if not parent.is_dir():raise ValueError('输出文件夹不存在。')
@@ -312,12 +316,22 @@ def main(src,parent,*,writer=None):
     with tempfile.TemporaryDirectory(dir=parent,prefix='.processing-') as tmp:
         root=Path(tmp)
         x=read(src,root)
+        # 听辨只描述编曲和推荐试听的录音，不凭文字增加、删除或复制声部。
+        listening=None
+        if writer is None:
+            sidecar=src.with_name(src.name+'.听辨.json')
+            if listening_path is not None or sidecar.exists():
+                progress(2,'核对听辨标注与原曲版本')
+                listening=load_listening(src,listening_path or sidecar,x.shape[1]/SR)
         if shutil.disk_usage(parent).free<max(300<<20,x.shape[-1]*125):
             raise ValueError('磁盘剩余空间不足，请清理空间后重试。')
         result=root/'result'
         result.mkdir()
         parts=separate(x)
-        (writer or write)(result,x,parts,name)
+        if writer is None:
+            write(result,x,parts,name,listening=listening)
+        else:
+            writer(result,x,parts,name)
         stem=f'{name} · 器乐分轨'
         dest=parent/stem
         i=2
@@ -328,13 +342,16 @@ def main(src,parent,*,writer=None):
     progress(100,str((dest/'分轨试听.html').resolve()))
 
 if __name__=='__main__':
-    import signal
+    import argparse, signal
     def cancel(*_):raise KeyboardInterrupt
     signal.signal(signal.SIGTERM,cancel)
     try:
-        if len(sys.argv)!=3:
-            raise ValueError('用法：python engine/split.py 音频文件 已有输出目录')
-        main(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve())
+        parser=argparse.ArgumentParser(description=__doc__)
+        parser.add_argument('audio',type=Path,metavar='音频文件')
+        parser.add_argument('output',type=Path,metavar='已有输出目录')
+        parser.add_argument('--listening',type=Path,metavar='听辨.json',help='为原曲加载已完成的听辨标注')
+        args=parser.parse_args()
+        main(args.audio.resolve(),args.output.resolve(),listening_path=args.listening)
     except KeyboardInterrupt:
         progress(-2,'分轨已取消。')
         sys.exit(130)

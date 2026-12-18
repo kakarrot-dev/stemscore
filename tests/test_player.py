@@ -194,6 +194,61 @@ test().then(()=>document.body.dataset.result='ok')
   pause()
 """, width=360)
 
+    def test_listening_sections_and_mixes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t = np.arange(3*44100)/44100
+            tracks = []
+            backing = np.zeros_like(t)
+            for key, family, label, hz in [('vocals', 'vocals', '人声', 330),
+                                           ('acoustic-guitar', 'guitar', '木吉他', 220),
+                                           ('electric-guitar', 'guitar', '电吉他', 440),
+                                           ('bass', 'bass', '贝斯', 110)]:
+                y = .1*np.sin(2*np.pi*hz*t)
+                sf.write(root / (key+'.flac'), y, 44100)
+                if family != 'vocals':
+                    backing += y
+                tracks.append(dict(id=key, label=label, file=key+'.flac', family=family,
+                                   role='part', **split.peaks(y[None])))
+            sf.write(root / 'backing.flac', backing, 44100)
+            source = dict(id='accompaniment', file='backing.flac', **split.peaks(backing[None]))
+            listening = dict(
+                model='GPT-6.3 Astra',
+                sections=[dict(start=0, title='前奏', note='听拨弦'),
+                          dict(start=1.2, title='主歌', note='听<b>低音</b>')],
+                tracks=dict(bass=dict(note='核对<i>尾音</i>', at=.6, uncertain=True)),
+                mixes=[dict(label='吉他 + 贝斯', tracks=['guitar', 'bass']),
+                       dict(label='缺轨', tracks=['missing', 'bass'])])
+            split.make_page(root, '听辨', dict(tracks=tracks, backing=source, duration=3,
+                                                listening=listening))
+            self.check_page(root/'分轨试听.html', """
+  const sections=$('sections').querySelectorAll('button'),mixes=$('mixes').querySelectorAll('button');
+  const note=$('section-note'),bass=rows[3].el;
+  const hears=(...ids)=>playing&&live.length===ids.length&&ids.every(i=>live.some(x=>x.i===i));
+  check(!$('listening').hidden&&sections.length===2&&sections[1].textContent.includes('主歌'),'段落按钮缺失');
+  check(sections[1].textContent.includes('00:01.2')&&bass.querySelector('.uncertain'),'起听位置或存疑提示缺失');
+  check(mixes.length===1&&mixes[0].textContent.includes('吉他 + 贝斯'),'未过滤缺轨组合');
+  check(bass.querySelector('.track-note').textContent.includes('核对<i>尾音</i>'),'单轨说明未按纯文本显示');
+  await sections[1].onclick();
+  check(hears(0,backingIndex)&&Math.abs(position-1.2)<.1,'跳转主歌改变了原曲音源或起点');
+  check(note.textContent.includes('听<b>低音</b>'),'段落说明未按纯文本显示');
+  check(sections[1].getAttribute('aria-current')==='true','未标记当前段落');
+  check(innerWidth<=600&&document.documentElement.scrollWidth<=innerWidth,'听辨页小屏横向溢出');
+  await mixes[0].onclick();
+  check(hears(1,2,3)&&Math.abs(position-1.2)<.1,'快捷组合漏轨、叠放或错位');
+  await rows[1].soloButton.onclick();check(hears(1),'快捷组合后无法独听');
+  await rows[3].mix.onchange();check(hears(1,3),'快捷组合后无法重新组合');
+  pause();await sections[0].onclick();
+  check(hears(1,3)&&position===0,'暂停后跳转前奏未保留当前组合');
+  pause();await seek(1.8);
+  check(!playing&&note.textContent.includes('听<b>低音</b>'),'暂停定位未更新段落或意外播放');
+  await bass.querySelector('.listen-focus').onclick();
+  check(hears(3)&&Math.abs(position-.6)<.1&&note.textContent.includes('听拨弦'),'单轨定位独听错误');
+  await preset('backing');
+  check(hears(backingIndex)&&mixes[0].getAttribute('aria-pressed')==='false','回到伴奏仍叠放或选中推荐组合');
+  pause()
+""", width=360)
+
     def test_mix_five_drum_parts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

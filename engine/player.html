@@ -57,8 +57,30 @@ canvas{display:block;width:100%;height:100%;opacity:.27}
 .level{gap:12px;color:var(--muted)}
 .level .volume{--color:#b2bcc4}
 #error{color:#ffbd9f}
+#listening{margin-bottom:20px}
+.listen-head,#mixes,.track-info{display:flex;align-items:center;gap:8px}
+.listen-head{justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.listen-head h2{font-size:16px;margin:0}
+#credits,.track-note{font-size:13px;color:var(--muted)}
+#sections{display:flex;flex-wrap:wrap;gap:4px}
+#sections button{flex:1 0 90px;flex-direction:column;gap:2px;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:7px 4px;background:var(--panel);color:inherit}
+#sections time{font-size:12px;color:var(--muted)}
+#sections button:hover,#mixes button:hover,.listen-focus:hover{border-color:var(--green)}
+#sections button[aria-current=true]{color:var(--green);background:#c3fa9214;border-color:#c3fa924d}
+#section-note{line-height:1.65;margin:12px 0;overflow-wrap:anywhere}
+#mixes{flex-wrap:wrap}
+#mixes button,.listen-focus{border-color:#42484e;padding:6px 12px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+#mixes button[aria-pressed=true]{border-color:#c3fa9233}
+.track-info{grid-column:1/-1;gap:12px;margin-top:-13px}
+.track-note{overflow-wrap:anywhere}
+.listen-focus{flex:none;gap:5px;padding:4px 9px;color:var(--green);font-variant-numeric:tabular-nums}
+.uncertain{font-size:12px;color:#f3bc75;white-space:nowrap}
+@media(max-width:1000px){
+  #sections button{flex-basis:calc(20% - 4px)}
+}
 @media(max-width:760px){
   .row{grid-template-columns:130px 52px 1fr 86px;gap:12px;padding:10px 14px}
+  .track-info{margin-top:-5px}
   .level{gap:8px}nav button{padding:0 15px}
 }
 @media(max-width:600px){
@@ -75,6 +97,11 @@ canvas{display:block;width:100%;height:100%;opacity:.27}
   .children label{padding-left:6px}
   .members{grid-row:2;grid-column:1/-1;padding-left:27px}
   .mute{justify-self:stretch;padding:0}
+  .track-info{margin:4px 0;gap:7px;flex-wrap:wrap}
+  .track-note{flex:1;min-width:140px}
+  #sections button{font-size:13px;padding:7px 1px}
+  #sections time{font-size:11px}
+  #mixes{gap:6px}
 }
 </style>
 </head>
@@ -92,6 +119,12 @@ canvas{display:block;width:100%;height:100%;opacity:.27}
   <input id="seek" type="range" min="0" value="0" step="0.01" aria-label="播放位置">
   <time id="duration"></time>
 </div>
+<section id="listening" aria-label="编曲听辨" hidden>
+  <div class="listen-head"><h2>编曲听辨</h2><span id="credits"></span></div>
+  <div id="sections" role="group" aria-label="从段落开始播放"></div>
+  <p id="section-note" aria-live="polite"></p>
+  <div id="mixes" role="group" aria-label="推荐组合"></div>
+</section>
 <section id="tracks" aria-label="勾选分轨组合播放"></section>
 <p id="error" role="alert" hidden></p>
 </main>
@@ -136,10 +169,16 @@ const familyNames={guitar:'吉他',piano:'键盘',bass:'贝斯',drums:'鼓组',o
 const families=[],muted=new Set();
 const colors=['#f3bc75','#72c9ef','#96d9ba','#d3aaff','#f3a1c7','#9ea9fb'];
 const buffers=new Map(),rows=[];
+const listening=data.listening,mixes=[];
+let currentSection=-1;
 let mode='original',selected=new Set(all),live=[],ctx,serial=0;
 let position=0,started=0,playing=false,loading=false;
 function time(sec){
   return [Math.floor(sec/60),Math.floor(sec%60)].map(v=>String(v).padStart(2,'0')).join(':')
+}
+function cueTime(sec){
+  const ticks=Math.round(sec*10);
+  return time(ticks/10)+(ticks%10?'.'+ticks%10:'')
 }
 function bytes(s){
   if(Uint8Array.fromBase64)return Uint8Array.fromBase64(s);
@@ -214,9 +253,10 @@ function seek(t){
   if(playing||loading)pause();
   position=x;drawTime()
 }
-function choose(ids,name=''){
+function choose(ids,name='',point){
   if(!ids.length)return;
   mode=name;selected=new Set(ids);
+  if(point!==undefined)return start(point);
   // 从头独听时略过长前奏。播放途中换轨仍在同一时间点对照。
   if(ids.length===1&&!playing&&!loading&&position===0&&(name===''||name==='vocals')){
     const peaks=rows[ids[0]].peaks,first=peaks.findIndex(p=>p>42);
@@ -224,13 +264,15 @@ function choose(ids,name=''){
   }
   return start()
 }
-function preset(name){
-  if($(name).disabled)return;
-  for(const i of groups[name]){
+function playSelection(ids,name='',point){
+  for(const i of ids){
     rows[i].gain=1;
     muted.delete(T[i].family)
   }
-  return choose(groups[name],name)
+  return choose(ids,name,point)
+}
+function preset(name){
+  if(!$(name).disabled)return playSelection(groups[name],name)
 }
 function solo(...ids){
   muted.delete(T[ids[0]].family);
@@ -262,7 +304,17 @@ function drawTime(){
   $('clock').textContent=time(x);$('seek').value=x;
   $('seek').setAttribute('aria-valuetext',time(x)+' / '+time(D));
   $('seek').style.setProperty('--value',p);
-  $('tracks').style.setProperty('--head',p)
+  $('tracks').style.setProperty('--head',p);
+  if(listening){
+    const index=listening.sections.findLastIndex(s=>s.start<=x);
+    if(index!==currentSection){
+      const buttons=$('sections').children;
+      buttons[currentSection]?.removeAttribute('aria-current');
+      buttons[index].setAttribute('aria-current','true');
+      $('section-note').textContent=listening.sections[index].note;
+      currentSection=index
+    }
+  }
 }
 function refresh(){
   const running=playing||loading;
@@ -270,6 +322,10 @@ function refresh(){
   $('play').setAttribute('aria-busy',loading);
   $('symbol').setAttribute('d',running?'M5 4h4v14H5zM13 4h4v14h-4z':'M6 3l13 8-13 8z');
   for(const name in groups)$(name).setAttribute('aria-pressed',mode===name);
+  for(const {button,ids} of mixes){
+    const active=!mode&&selected.size===ids.length&&ids.every(i=>selected.has(i)&&outputGain(i)>0);
+    button.setAttribute('aria-pressed',active)
+  }
   rows.forEach(({el,mix,soloButton,volume,gain},i)=>{
     const active=selected.has(i),only=active&&selected.size===1;
     el.classList.toggle('active',active&&!muted.has(T[i].family));
@@ -305,6 +361,47 @@ function paint(){
     }
   })
 }
+function addListening(){
+  $('listening').hidden=false;
+  $('credits').textContent=listening.model+' 听辨 · 本地引擎分轨 · '+T.length+' 条可组合录音';
+  for(const {start:point,title} of listening.sections){
+    const button=document.createElement('button'),stamp=document.createElement('time');
+    stamp.textContent=cueTime(point);
+    button.append(title,stamp);
+    button.onclick=()=>start(point);
+    $('sections').append(button)
+  }
+  for(const mix of listening.mixes){
+    // 同一配器在不同录音中可能是整组或若干子轨。缺少任一声部时不推荐该组合。
+    const members=mix.tracks.map(key=>all.filter(i=>T[i].id===key||T[i].family===key));
+    if(members.some(group=>!group.length))continue;
+    const ids=[...new Set(members.flat())];
+    if(ids.length<2)continue;
+    const button=document.createElement('button');
+    button.textContent=mix.label;
+    button.onclick=()=>playSelection(ids,'',at());
+    $('mixes').append(button);
+    mixes.push({button,ids})
+  }
+}
+function addTrackNote(el,i,hint){
+  const info=document.createElement('div'),note=document.createElement('span');
+  info.className='track-info';note.className='track-note';
+  if(hint.at!==undefined){
+    const button=document.createElement('button');
+    button.className='listen-focus';button.textContent='▶ '+cueTime(hint.at);
+    button.setAttribute('aria-label','从 '+cueTime(hint.at)+' 独听'+T[i].label);
+    button.onclick=()=>playSelection([i],'',hint.at);
+    info.append(button)
+  }
+  if(hint.uncertain){
+    const tag=document.createElement('span');
+    tag.className='uncertain';tag.textContent='音色待核';
+    info.append(tag)
+  }
+  note.textContent=hint.note;
+  info.append(note);el.append(info)
+}
 function addRow(track,i){
   const el=$('track').content.firstElementChild.cloneNode(true);
   const mix=el.querySelector('.mix'),soloButton=el.querySelector('.solo');
@@ -325,6 +422,8 @@ function addRow(track,i){
     seek((e.clientX-r.left)/r.width*D)
   };
   const color=voices.includes(i)?'#f69e95':colors[instruments.indexOf(i)%colors.length];
+  const hint=listening?.tracks[track.id];
+  if(hint)addTrackNote(el,i,hint);
   rows.push({el,mix,soloButton,volume,gain:1,canvas:el.querySelector('canvas'),peaks:bytes(track.wave),color});
 }
 function addFamily(family,ids){
@@ -332,7 +431,10 @@ function addFamily(family,ids){
   const mix=el.querySelector('.mix'),fold=el.querySelector('.fold'),children=el.querySelector('.children');
   const soloButton=el.querySelector('.solo'),muteButton=el.querySelector('.mute');
   el.querySelector('.name').textContent=label;
-  el.querySelector('.members').textContent=ids.length+' 轨 · '+ids.map(i=>T[i].label).join('、');
+  el.querySelector('.members').textContent=ids.length+' 轨 · '+ids.map(i=>{
+    const track=T[i];
+    return track.label+(listening?.tracks[track.id]?.uncertain?'（待核）':'')
+  }).join('、');
   children.id='children-'+family;
   children.append(...ids.map(i=>rows[i].el));
   fold.setAttribute('aria-controls',children.id);
@@ -370,6 +472,7 @@ function init(){
   $('vocals').disabled=!voices.length;
   $('backing').disabled=backingIndex<0;
   for(const name in groups)$(name).onclick=()=>preset(name);
+  if(listening)addListening();
   addTracks();refresh();paint();
   window.addEventListener('resize',paint);
   document.addEventListener('keydown',e=>{
